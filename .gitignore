@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+api/**/bin/
+api/**/obj/
+.env
+.env.*
+!.env.example
+*.user
+*.suo

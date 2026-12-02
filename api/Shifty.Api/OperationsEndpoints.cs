@@ -1,0 +1,511 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+
+namespace Shifty.Api;
+
+public static class OperationsEndpoints
+{
+    public static void MapOperationsEndpoints(this WebApplication app)
+    {
+        var api = app.MapGroup("/api").RequireAuthorization();
+
+        api.MapGet("/summary", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var today = DateTimeOffset.UtcNow.Date;
+            var shifts = await db.Shifts.Where(item => item.WorkspaceId == workspaceId).ToListAsync(ct);
+            return Results.Ok(new
+            {
+                upcomingShifts = shifts.Count(item => item.StartsAt >= today && item.Status != "cancelled"),
+                needsCover = shifts.Count(item => item.Status == "needs-cover"),
+                completedThisWeek = shifts.Count(item => item.Status == "completed" && item.StartsAt >= today.AddDays(-7)),
+                teamCount = await db.Workers.CountAsync(item => item.WorkspaceId == workspaceId, ct),
+                siteCount = await db.Sites.CountAsync(item => item.WorkspaceId == workspaceId, ct),
+                hoursThisWeek = Math.Round(shifts.Where(item => item.StartsAt >= today.AddDays(-7) && item.Status == "completed")
+                    .Sum(item => (item.EndsAt - item.StartsAt).TotalHours), 1),
+            });
+        });
+
+        api.MapGet("/workers", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var workers = await db.Workers.Where(item => item.WorkspaceId == workspaceId).OrderBy(item => item.Name).ToListAsync(ct);
+            var shifts = await db.Shifts.Where(item => item.WorkspaceId == workspaceId && item.StartsAt >= DateTimeOffset.UtcNow).ToListAsync(ct);
+            return Results.Ok(workers.Select(worker => new
+            {
+                id = worker.Id,
+                name = worker.Name,
+                skills = ApiHelpers.DeserializeStrings(worker.SkillsJson),
+                nextShift = shifts.Where(item => item.WorkerId == worker.Id).OrderBy(item => item.StartsAt).Select(item => item.StartsAt).FirstOrDefault(),
+                upcomingCount = shifts.Count(item => item.WorkerId == worker.Id && item.Status != "cancelled"),
+            }));
+        });
+
+        api.MapPost("/workers", async (
+            WorkerRequest request, ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 80)
+                return Results.BadRequest(new { error = "Enter a team member name (80 characters maximum)." });
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var worker = new Worker
+            {
+                Id = Guid.NewGuid(), WorkspaceId = workspaceId, Name = request.Name.Trim(),
+                SkillsJson = JsonSerializer.Serialize((request.Skills ?? []).Where(skill => !string.IsNullOrWhiteSpace(skill)).Distinct().Take(12)),
+            };
+            db.Workers.Add(worker);
+            await db.SaveChangesAsync(ct);
+            await ApiHelpers.LogActivityAsync(db, workspaceId, ApiHelpers.Username(principal), "worker.created",
+                $"Added team member {worker.Name}.", ct);
+            return Results.Created($"/api/workers/{worker.Id}", new { id = worker.Id, name = worker.Name, skills = ApiHelpers.DeserializeStrings(worker.SkillsJson) });
+        }).RequireAuthorization("ManagerOnly");
+
+        api.MapGet("/sites", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var sites = await db.Sites.Where(item => item.WorkspaceId == workspaceId).OrderBy(item => item.Name).ToListAsync(ct);
+            return Results.Ok(sites.Select(site => new
+            {
+                id = site.Id, name = site.Name, address = site.Address, visitNotes = site.VisitNotes,
+                checklist = ApiHelpers.DeserializeStrings(site.ChecklistJson),
+                requiredSkills = ApiHelpers.DeserializeStrings(site.RequiredSkillsJson),
+            }));
+        });
+
+        api.MapPost("/sites", async (
+            SiteRequest request, ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Address))
+                return Results.BadRequest(new { error = "A site name and address are required." });
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var site = new Site
+            {
+                Id = Guid.NewGuid(), WorkspaceId = workspaceId, Name = request.Name.Trim(), Address = request.Address.Trim(),
+                VisitNotes = request.VisitNotes.Trim(),
+                ChecklistJson = JsonSerializer.Serialize((request.Checklist ?? []).Where(value => !string.IsNullOrWhiteSpace(value)).Take(20)),
+                RequiredSkillsJson = JsonSerializer.Serialize((request.RequiredSkills ?? []).Where(value => !string.IsNullOrWhiteSpace(value)).Distinct().Take(12)),
+            };
+            db.Sites.Add(site);
+            await db.SaveChangesAsync(ct);
+            await ApiHelpers.LogActivityAsync(db, workspaceId, ApiHelpers.Username(principal), "site.created",
+                $"Added site {site.Name}.", ct);
+            return Results.Created($"/api/sites/{site.Id}", new { id = site.Id, name = site.Name });
+        }).RequireAuthorization("ManagerOnly");
+
+        api.MapGet("/shifts", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            return Results.Ok(await BuildShiftListAsync(db, workspaceId, ct));
+        });
+
+        api.MapPost("/shifts", async (
+            ShiftRequest request, ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var validation = await ValidateShiftAsync(db, workspaceId, request.SiteId, request.WorkerId,
+                request.StartsAt, request.EndsAt, null, ct);
+            if (validation is not null)
+                return Results.Conflict(new { error = validation });
+            var site = await db.Sites.SingleAsync(item => item.Id == request.SiteId && item.WorkspaceId == workspaceId, ct);
+            var shift = NewShift(workspaceId, request, site);
+            db.Shifts.Add(shift);
+            await db.SaveChangesAsync(ct);
+            await ApiHelpers.LogActivityAsync(db, workspaceId, ApiHelpers.Username(principal), "shift.created",
+                $"Scheduled a shift at {site.Name}.", ct);
+            return Results.Created($"/api/shifts/{shift.Id}", await BuildShiftAsync(db, shift, ct));
+        }).RequireAuthorization("ManagerOnly");
+
+        api.MapPut("/shifts/{id:guid}", async (
+            Guid id, ShiftRequest request, ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var shift = await db.Shifts.FirstOrDefaultAsync(item => item.Id == id && item.WorkspaceId == workspaceId, ct);
+            if (shift is null)
+                return Results.NotFound(new { error = "Shift not found." });
+            if (shift.Status is "completed" or "cancelled" or "in-progress")
+                return Results.Conflict(new { error = "A started or finished shift cannot be edited." });
+            var validation = await ValidateShiftAsync(db, workspaceId, request.SiteId, request.WorkerId,
+                request.StartsAt, request.EndsAt, shift.Id, ct);
+            if (validation is not null)
+                return Results.Conflict(new { error = validation });
+            var site = await db.Sites.SingleAsync(item => item.Id == request.SiteId && item.WorkspaceId == workspaceId, ct);
+            if (shift.SiteId != request.SiteId)
+                shift.ChecklistJson = JsonSerializer.Serialize(ApiHelpers.DeserializeStrings(site.ChecklistJson)
+                    .Select((title, index) => new SeedData.ChecklistItem($"{site.Id:N}-{index}", title, false)));
+            shift.SiteId = request.SiteId;
+            shift.WorkerId = request.WorkerId;
+            shift.StartsAt = request.StartsAt;
+            shift.EndsAt = request.EndsAt;
+            shift.Note = request.Note?.Trim();
+            shift.Status = request.WorkerId is null ? "unassigned" : "planned";
+            await db.SaveChangesAsync(ct);
+            await ApiHelpers.LogActivityAsync(db, workspaceId, ApiHelpers.Username(principal),
+                "shift.updated", $"Updated a shift at {site.Name}.", ct);
+            return Results.Ok(await BuildShiftAsync(db, shift, ct));
+        }).RequireAuthorization("ManagerOnly");
+
+        api.MapDelete("/shifts/{id:guid}", async (
+            Guid id, ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var shift = await db.Shifts.FirstOrDefaultAsync(item => item.Id == id && item.WorkspaceId == workspaceId, ct);
+            if (shift is null)
+                return Results.NotFound(new { error = "Shift not found." });
+            if (shift.Status is "completed" or "cancelled" or "in-progress")
+                return Results.Conflict(new { error = "A started or finished shift cannot be cancelled." });
+            shift.Status = "cancelled";
+            await db.SaveChangesAsync(ct);
+            await ApiHelpers.LogActivityAsync(db, workspaceId, ApiHelpers.Username(principal),
+                "shift.cancelled", "Cancelled a planned shift.", ct);
+            return Results.NoContent();
+        }).RequireAuthorization("ManagerOnly");
+
+        api.MapPost("/shifts/recurring", async (
+            RecurringShiftRequest request, ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            if (request.Weeks is < 2 or > 12)
+                return Results.BadRequest(new { error = "Repeat a shift between 2 and 12 weeks." });
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var site = await db.Sites.FirstOrDefaultAsync(item => item.Id == request.SiteId && item.WorkspaceId == workspaceId, ct);
+            if (site is null)
+                return Results.BadRequest(new { error = "Choose a site in this workspace." });
+            var groupId = Guid.NewGuid().ToString("N");
+            var created = new List<CleaningShift>();
+            for (var week = 0; week < request.Weeks; week++)
+            {
+                var start = request.StartsAt.AddDays(week * 7);
+                var end = request.EndsAt.AddDays(week * 7);
+                var validation = await ValidateShiftAsync(db, workspaceId, request.SiteId, request.WorkerId, start, end, null, ct);
+                if (validation is not null)
+                    return Results.Conflict(new { error = $"Week {week + 1}: {validation}" });
+                created.Add(NewShift(workspaceId,
+                    new ShiftRequest(request.SiteId, request.WorkerId, start, end, request.Note), site, groupId));
+                db.Shifts.Add(created[^1]);
+            }
+            await db.SaveChangesAsync(ct);
+            await ApiHelpers.LogActivityAsync(db, workspaceId, ApiHelpers.Username(principal), "shift.recurring_created",
+                $"Created {created.Count} weekly shifts at {site.Name}.", ct);
+            return Results.Created("/api/shifts", new { created = created.Count, recurrenceGroup = groupId });
+        }).RequireAuthorization("ManagerOnly");
+
+        api.MapPost("/shifts/{id:guid}/absence", async (
+            Guid id, ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var shift = await db.Shifts.FirstOrDefaultAsync(item => item.Id == id && item.WorkspaceId == workspaceId, ct);
+            if (shift is null)
+                return Results.NotFound(new { error = "Shift not found." });
+            if (shift.Status is "completed" or "cancelled")
+                return Results.Conflict(new { error = "A completed or cancelled shift cannot be marked absent." });
+            shift.Status = "needs-cover";
+            var candidates = await FindCandidatesAsync(db, workspaceId, shift, ct);
+            db.Notifications.Add(new AppNotification
+            {
+                Id = Guid.NewGuid(), WorkspaceId = workspaceId, Title = "A shift needs cover",
+                Detail = $"Find a replacement for {shift.StartsAt.ToLocalTime():ddd, HH:mm} at {(await db.Sites.SingleAsync(site => site.Id == shift.SiteId, ct)).Name}.",
+                CreatedAt = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync(ct);
+            await ApiHelpers.LogActivityAsync(db, workspaceId, ApiHelpers.Username(principal), "shift.absence_reported",
+                "Marked a shift as needing cover.", ct);
+            return Results.Ok(new { candidates });
+        }).RequireAuthorization("ManagerOnly");
+
+        api.MapPost("/shifts/{id:guid}/cover", async (
+            Guid id, ReassignRequest request, ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var shift = await db.Shifts.FirstOrDefaultAsync(item => item.Id == id && item.WorkspaceId == workspaceId, ct);
+            if (shift is null)
+                return Results.NotFound(new { error = "Shift not found." });
+            if (shift.Status != "needs-cover")
+                return Results.Conflict(new { error = "Mark the shift as needing cover before reassigning it." });
+            var validation = await ValidateShiftAsync(db, workspaceId, shift.SiteId, request.WorkerId,
+                shift.StartsAt, shift.EndsAt, shift.Id, ct);
+            if (validation is not null)
+                return Results.Conflict(new { error = validation });
+            shift.WorkerId = request.WorkerId;
+            shift.Status = "planned";
+            await db.SaveChangesAsync(ct);
+            await ApiHelpers.LogActivityAsync(db, workspaceId, ApiHelpers.Username(principal), "shift.reassigned",
+                "Assigned a replacement team member to a shift.", ct);
+            return Results.Ok(await BuildShiftAsync(db, shift, ct));
+        }).RequireAuthorization("ManagerOnly");
+
+        api.MapPost("/shifts/{id:guid}/clock", async (
+            Guid id, ClockRequest request, ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var shift = await db.Shifts.FirstOrDefaultAsync(item => item.Id == id && item.WorkspaceId == workspaceId, ct);
+            if (shift is null)
+                return Results.NotFound(new { error = "Shift not found." });
+            if (principal.IsInRole("Worker") &&
+                (!Guid.TryParse(principal.FindFirstValue("worker_id"), out var assignedWorker) || shift.WorkerId != assignedWorker))
+                return Results.Forbid();
+            if (request.Action == "start" && shift.ClockedInAt is null && shift.Status == "planned")
+            {
+                shift.ClockedInAt = DateTimeOffset.UtcNow;
+                shift.Status = "in-progress";
+            }
+            else if (request.Action == "stop" && shift.ClockedInAt is not null && shift.ClockedOutAt is null)
+            {
+                shift.ClockedOutAt = DateTimeOffset.UtcNow;
+                shift.Status = "completed";
+            }
+            else
+                return Results.Conflict(new { error = "That clock action is not available for this shift." });
+            await db.SaveChangesAsync(ct);
+            await ApiHelpers.LogActivityAsync(db, workspaceId, ApiHelpers.Username(principal),
+                request.Action == "start" ? "shift.clocked_in" : "shift.clocked_out", "Updated a shift time entry.", ct);
+            return Results.Ok(await BuildShiftAsync(db, shift, ct));
+        });
+
+        api.MapPatch("/shifts/{id:guid}/checklist", async (
+            Guid id, ChecklistRequest request, ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var shift = await db.Shifts.FirstOrDefaultAsync(item => item.Id == id && item.WorkspaceId == workspaceId, ct);
+            if (shift is null)
+                return Results.NotFound(new { error = "Shift not found." });
+            var tasks = ParseChecklist(shift.ChecklistJson);
+            var index = tasks.FindIndex(item => item.Id == request.ItemId);
+            if (index < 0)
+                return Results.NotFound(new { error = "Checklist item not found." });
+            tasks[index] = tasks[index] with { Done = request.Done };
+            shift.ChecklistJson = JsonSerializer.Serialize(tasks);
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(tasks);
+        });
+
+        api.MapGet("/availability", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var entries = await db.Availability.Where(item => item.WorkspaceId == workspaceId && item.EndsAt >= DateTimeOffset.UtcNow)
+                .OrderBy(item => item.StartsAt).ToListAsync(ct);
+            var workers = await db.Workers.Where(item => item.WorkspaceId == workspaceId).ToDictionaryAsync(item => item.Id, ct);
+            return Results.Ok(entries.Select(item => new
+            {
+                id = item.Id, workerId = item.WorkerId, workerName = workers.GetValueOrDefault(item.WorkerId)?.Name ?? "Team member",
+                startsAt = item.StartsAt, endsAt = item.EndsAt, isAvailable = item.IsAvailable, label = item.Label,
+            }));
+        });
+
+        api.MapPost("/availability", async (
+            AvailabilityRequest request, ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            if (request.EndsAt <= request.StartsAt || request.EndsAt - request.StartsAt > TimeSpan.FromDays(31) ||
+                string.IsNullOrWhiteSpace(request.Label))
+                return Results.BadRequest(new { error = "Availability dates must form a valid window of at most 31 days." });
+            if (!await db.Workers.AnyAsync(item => item.Id == request.WorkerId && item.WorkspaceId == workspaceId, ct))
+                return Results.BadRequest(new { error = "Choose a team member in this workspace." });
+            var entry = new Availability
+            {
+                Id = Guid.NewGuid(), WorkspaceId = workspaceId, WorkerId = request.WorkerId,
+                StartsAt = request.StartsAt, EndsAt = request.EndsAt, IsAvailable = request.IsAvailable,
+                Label = request.Label.Trim()[..Math.Min(request.Label.Trim().Length, 100)],
+            };
+            db.Availability.Add(entry);
+            await db.SaveChangesAsync(ct);
+            await ApiHelpers.LogActivityAsync(db, workspaceId, ApiHelpers.Username(principal),
+                request.IsAvailable ? "availability.added" : "availability.unavailable", "Updated team availability.", ct);
+            return Results.Created($"/api/availability/{entry.Id}", new { id = entry.Id });
+        }).RequireAuthorization("ManagerOnly");
+
+        api.MapGet("/notifications", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var items = await db.Notifications.Where(item => item.WorkspaceId == workspaceId)
+                .OrderByDescending(item => item.CreatedAt).Take(30).ToListAsync(ct);
+            return Results.Ok(items.Select(item => new
+            {
+                id = item.Id, title = item.Title, detail = item.Detail, createdAt = item.CreatedAt, read = item.ReadAt != null,
+            }));
+        });
+
+        api.MapPost("/notifications/{id:guid}/read", async (
+            Guid id, ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var item = await db.Notifications.FirstOrDefaultAsync(notification =>
+                notification.Id == id && notification.WorkspaceId == workspaceId, ct);
+            if (item is null)
+                return Results.NotFound(new { error = "Notification not found." });
+            item.ReadAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
+        api.MapGet("/activity", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var events = await db.Activity.Where(item => item.WorkspaceId == workspaceId)
+                .OrderByDescending(item => item.CreatedAt).Take(40).ToListAsync(ct);
+            return Results.Ok(events);
+        });
+
+        api.MapGet("/analytics", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var now = DateTimeOffset.UtcNow;
+            var start = now.Date.AddDays(-6);
+            var shifts = await db.Shifts.Where(item => item.WorkspaceId == workspaceId && item.StartsAt >= start && item.StartsAt < start.AddDays(7))
+                .ToListAsync(ct);
+            var workers = await db.Workers.Where(item => item.WorkspaceId == workspaceId).ToListAsync(ct);
+            return Results.Ok(new
+            {
+                totalShifts = shifts.Count,
+                completed = shifts.Count(item => item.Status == "completed"),
+                needsCover = shifts.Count(item => item.Status == "needs-cover"),
+                plannedHours = Math.Round(shifts.Sum(item => (item.EndsAt - item.StartsAt).TotalHours), 1),
+                completedHours = Math.Round(shifts.Where(item => item.Status == "completed")
+                    .Sum(item => ((item.ClockedOutAt ?? item.EndsAt) - (item.ClockedInAt ?? item.StartsAt)).TotalHours), 1),
+                byWorker = workers.Select(worker => new
+                {
+                    worker = worker.Name,
+                    shifts = shifts.Count(item => item.WorkerId == worker.Id),
+                    hours = Math.Round(shifts.Where(item => item.WorkerId == worker.Id)
+                        .Sum(item => (item.EndsAt - item.StartsAt).TotalHours), 1),
+                }),
+            });
+        });
+
+        api.MapGet("/team", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            return Results.Ok(await db.Users.Where(user => user.WorkspaceId == workspaceId)
+                .OrderBy(user => user.Username)
+                .Select(user => new { username = user.Username, role = user.Role, workerId = user.WorkerId })
+                .ToListAsync(ct));
+        });
+
+        api.MapPost("/demo/reset", async (
+            ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            if (ApiHelpers.Username(principal) != SeedData.DemoUsername)
+                return Results.Forbid();
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            await using var transaction = db.Database.IsRelational()
+                ? await db.Database.BeginTransactionAsync(ct)
+                : null;
+            db.Activity.RemoveRange(db.Activity.Where(item => item.WorkspaceId == workspaceId));
+            db.Notifications.RemoveRange(db.Notifications.Where(item => item.WorkspaceId == workspaceId));
+            db.Availability.RemoveRange(db.Availability.Where(item => item.WorkspaceId == workspaceId));
+            db.Shifts.RemoveRange(db.Shifts.Where(item => item.WorkspaceId == workspaceId));
+            db.Sites.RemoveRange(db.Sites.Where(item => item.WorkspaceId == workspaceId));
+            db.Workers.RemoveRange(db.Workers.Where(item => item.WorkspaceId == workspaceId));
+            db.Invites.RemoveRange(db.Invites.Where(item => item.WorkspaceId == workspaceId));
+            await db.SaveChangesAsync(ct);
+            await SeedData.CreateWorkspaceAsync(db, SeedData.DemoUsername, "Bright & Co. Cleaning", ct);
+            if (transaction is not null)
+                await transaction.CommitAsync(ct);
+            return Results.Ok(new { message = "The demo workspace has been reset." });
+        }).RequireAuthorization("ManagerOnly");
+    }
+
+    public static async Task<object> BuildShiftListAsync(ShiftyDbContext db, Guid workspaceId, CancellationToken ct)
+    {
+        var shifts = await db.Shifts.Where(item => item.WorkspaceId == workspaceId)
+            .OrderBy(item => item.StartsAt).ToListAsync(ct);
+        var workers = await db.Workers.Where(item => item.WorkspaceId == workspaceId).ToDictionaryAsync(item => item.Id, ct);
+        var sites = await db.Sites.Where(item => item.WorkspaceId == workspaceId).ToDictionaryAsync(item => item.Id, ct);
+        return shifts.Select(shift => ShiftView(shift, workers, sites)).ToArray();
+    }
+
+    public static async Task<object> BuildShiftAsync(ShiftyDbContext db, CleaningShift shift, CancellationToken ct)
+    {
+        var worker = shift.WorkerId is null ? null : await db.Workers.FindAsync([shift.WorkerId.Value], ct);
+        var site = await db.Sites.FindAsync([shift.SiteId], ct);
+        return new
+        {
+            id = shift.Id, workerId = shift.WorkerId, workerName = worker?.Name ?? "Unassigned",
+            siteId = shift.SiteId, siteName = site?.Name ?? "Unknown site", siteAddress = site?.Address ?? "",
+            startsAt = shift.StartsAt, endsAt = shift.EndsAt, status = shift.Status, note = shift.Note,
+            checklist = ParseChecklist(shift.ChecklistJson), recurrenceGroup = shift.RecurrenceGroup,
+            clockedInAt = shift.ClockedInAt, clockedOutAt = shift.ClockedOutAt,
+        };
+    }
+
+    public static List<SeedData.ChecklistItem> ParseChecklist(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<List<SeedData.ChecklistItem>>(json) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    private static object ShiftView(CleaningShift shift, Dictionary<Guid, Worker> workers, Dictionary<Guid, Site> sites)
+    {
+        workers.TryGetValue(shift.WorkerId ?? Guid.Empty, out var worker);
+        sites.TryGetValue(shift.SiteId, out var site);
+        return new
+        {
+            id = shift.Id, workerId = shift.WorkerId, workerName = worker?.Name ?? "Unassigned",
+            siteId = shift.SiteId, siteName = site?.Name ?? "Unknown site", siteAddress = site?.Address ?? "",
+            startsAt = shift.StartsAt, endsAt = shift.EndsAt, status = shift.Status, note = shift.Note,
+            checklist = ParseChecklist(shift.ChecklistJson), recurrenceGroup = shift.RecurrenceGroup,
+            clockedInAt = shift.ClockedInAt, clockedOutAt = shift.ClockedOutAt,
+        };
+    }
+
+    public static CleaningShift NewShift(Guid workspaceId, ShiftRequest request, Site site, string? recurrenceGroup = null) => new()
+    {
+        Id = Guid.NewGuid(), WorkspaceId = workspaceId, WorkerId = request.WorkerId, SiteId = request.SiteId,
+        StartsAt = request.StartsAt, EndsAt = request.EndsAt, Status = request.WorkerId is null ? "unassigned" : "planned",
+        Note = request.Note?.Trim(), RecurrenceGroup = recurrenceGroup,
+        ChecklistJson = JsonSerializer.Serialize(ApiHelpers.DeserializeStrings(site.ChecklistJson)
+            .Select((title, index) => new SeedData.ChecklistItem($"{site.Id:N}-{index}", title, false))),
+    };
+
+    public static async Task<string?> ValidateShiftAsync(
+        ShiftyDbContext db, Guid workspaceId, Guid siteId, Guid? workerId,
+        DateTimeOffset startsAt, DateTimeOffset endsAt, Guid? excludeShiftId, CancellationToken ct)
+    {
+        if (endsAt <= startsAt || endsAt - startsAt > TimeSpan.FromHours(16))
+            return "A shift must be between 1 minute and 16 hours long.";
+        var site = await db.Sites.FirstOrDefaultAsync(item => item.Id == siteId && item.WorkspaceId == workspaceId, ct);
+        if (site is null)
+            return "Choose a site in this workspace.";
+        if (workerId is null)
+            return null;
+        var worker = await db.Workers.FirstOrDefaultAsync(item => item.Id == workerId && item.WorkspaceId == workspaceId, ct);
+        if (worker is null)
+            return "Choose a team member in this workspace.";
+        var requiredSkills = ApiHelpers.DeserializeStrings(site.RequiredSkillsJson);
+        var workerSkills = ApiHelpers.DeserializeStrings(worker.SkillsJson);
+        var missingSkill = requiredSkills.FirstOrDefault(skill => !workerSkills.Contains(skill, StringComparer.OrdinalIgnoreCase));
+        if (missingSkill is not null)
+            return $"{worker.Name} does not have the {missingSkill} skill required for this site.";
+
+        var conflict = await db.Shifts.AnyAsync(item =>
+            item.WorkspaceId == workspaceId && item.WorkerId == workerId &&
+            item.Id != excludeShiftId && item.Status != "cancelled" && item.Status != "needs-cover" &&
+            item.StartsAt < endsAt && startsAt < item.EndsAt, ct);
+        if (conflict)
+            return $"{worker.Name} already has a shift during that time.";
+
+        var unavailable = await db.Availability.AnyAsync(item =>
+            item.WorkspaceId == workspaceId && item.WorkerId == workerId && !item.IsAvailable &&
+            item.StartsAt < endsAt && startsAt < item.EndsAt, ct);
+        return unavailable ? $"{worker.Name} is marked unavailable during that time." : null;
+    }
+
+    private static async Task<object[]> FindCandidatesAsync(
+        ShiftyDbContext db, Guid workspaceId, CleaningShift shift, CancellationToken ct)
+    {
+        var site = await db.Sites.SingleAsync(item => item.Id == shift.SiteId && item.WorkspaceId == workspaceId, ct);
+        var workers = await db.Workers.Where(item => item.WorkspaceId == workspaceId).OrderBy(item => item.Name).ToListAsync(ct);
+        var candidates = new List<object>();
+        foreach (var worker in workers.Where(item => item.Id != shift.WorkerId))
+        {
+            var validation = await ValidateShiftAsync(db, workspaceId, site.Id, worker.Id, shift.StartsAt, shift.EndsAt, shift.Id, ct);
+            if (validation is null)
+                candidates.Add(new { id = worker.Id, name = worker.Name, skills = ApiHelpers.DeserializeStrings(worker.SkillsJson) });
+        }
+        return candidates.ToArray();
+    }
+}
