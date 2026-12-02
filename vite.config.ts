@@ -11,7 +11,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['shifty-mark.svg'],
+      includeAssets: ['shifty-mark.svg', 'shifty-192.png', 'shifty-512.png', 'shifty-maskable-512.png'],
       manifest: {
         name: 'Shifty — Cleaning Operations',
         short_name: 'Shifty',
@@ -23,9 +23,9 @@ export default defineConfig({
         start_url: '/shifty-demo/',
         scope: '/shifty-demo/',
         icons: [
-          { src: '/shifty-demo/shifty-mark.svg', sizes: '192x192', type: 'image/svg+xml', purpose: 'any' },
-          { src: '/shifty-demo/shifty-mark.svg', sizes: '512x512', type: 'image/svg+xml', purpose: 'maskable' },
-          { src: '/shifty-demo/shifty-mark.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: '/shifty-demo/shifty-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/shifty-demo/shifty-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/shifty-demo/shifty-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

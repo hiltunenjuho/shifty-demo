@@ -38,7 +38,7 @@ public static class AssistantEndpoints
                 Busy = shifts.Where(shift => shift.WorkerId == worker.Id)
                     .Select(shift => new { startsAt = shift.StartsAt, endsAt = shift.EndsAt }).ToArray(),
                 Unavailable = unavailable.Where(item => item.WorkerId == worker.Id)
-                    .Select(item => new { startsAt = item.StartsAt, endsAt = item.EndsAt, label = item.Label }).ToArray(),
+                    .Select(item => new { startsAt = item.StartsAt, endsAt = item.EndsAt }).ToArray(),
             }).ToArray();
             var siteAliases = sites.Select((site, index) => new
             {
@@ -102,8 +102,22 @@ public static class AssistantEndpoints
                             : "The AI provider could not complete this request.",
                         statusCode: StatusCodes.Status503ServiceUnavailable);
 
-                using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
-                var content = document.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString();
+                string? content;
+                try
+                {
+                    using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+                    var root = document.RootElement;
+                    if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("choices", out var choices) || choices.ValueKind != JsonValueKind.Array ||
+                        choices.GetArrayLength() == 0 || choices[0].ValueKind != JsonValueKind.Object ||
+                        !choices[0].TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.Object ||
+                        !message.TryGetProperty("content", out var contentElement) || contentElement.ValueKind != JsonValueKind.String)
+                        return Results.Problem("The AI provider returned an invalid response.", statusCode: StatusCodes.Status502BadGateway);
+                    content = contentElement.GetString();
+                }
+                catch (JsonException)
+                {
+                    return Results.Problem("The AI provider returned invalid JSON.", statusCode: StatusCodes.Status502BadGateway);
+                }
                 if (string.IsNullOrWhiteSpace(content))
                     return Results.Problem("The AI provider returned an empty response. Please try again.", statusCode: StatusCodes.Status502BadGateway);
 
@@ -123,6 +137,8 @@ public static class AssistantEndpoints
                 var suggestions = new List<AssistantSuggestion>();
                 foreach (var item in parsed.Suggestions)
                 {
+                    if (item is null)
+                        return Results.Problem("The AI returned an empty suggestion.", statusCode: StatusCodes.Status502BadGateway);
                     var worker = workerAliases.FirstOrDefault(candidate => candidate.Alias == item.Worker);
                     var site = siteAliases.FirstOrDefault(candidate => candidate.Alias == item.Site);
                     if (worker is null || site is null ||
@@ -134,6 +150,9 @@ public static class AssistantEndpoints
                         worker.Worker.Id, startsAt, endsAt, null, ct);
                     if (validation is not null)
                         return Results.Conflict(new { error = $"The AI suggestion needs review: {validation}", reply = parsed.Reply, suggestions = Array.Empty<AssistantSuggestion>() });
+                    if (suggestions.Any(existing => existing.WorkerId == worker.Worker.Id &&
+                        existing.StartsAt < endsAt && startsAt < existing.EndsAt))
+                        return Results.Conflict(new { error = "The AI suggestions overlap for one team member." });
                     suggestions.Add(new AssistantSuggestion(worker.Worker.Id, site.Site.Id, startsAt, endsAt, item.Reason[..Math.Min(item.Reason.Length, 160)]));
                 }
                 return Results.Ok(new AssistantResponse(parsed.Reply, suggestions, suggestions.Count > 0));
@@ -146,12 +165,15 @@ public static class AssistantEndpoints
             ShiftyDbContext db,
             CancellationToken ct) =>
         {
-            if (request.Suggestions.Length is < 1 or > 4)
+            if (request.Suggestions is null || request.Suggestions.Length is < 1 or > 4)
                 return Results.BadRequest(new { error = "Choose between one and four validated suggestions." });
             var workspaceId = ApiHelpers.WorkspaceId(principal);
+            await using var transaction = await ApiHelpers.LockWorkspaceAsync(db, workspaceId, ct);
             var created = new List<CleaningShift>();
             foreach (var suggestion in request.Suggestions)
             {
+                if (suggestion is null || string.IsNullOrWhiteSpace(suggestion.Reason))
+                    return Results.BadRequest(new { error = "Each suggestion needs a reason." });
                 var validation = await OperationsEndpoints.ValidateShiftAsync(db, workspaceId, suggestion.SiteId,
                     suggestion.WorkerId, suggestion.StartsAt, suggestion.EndsAt, null, ct);
                 if (validation is not null)
@@ -164,9 +186,6 @@ public static class AssistantEndpoints
                     new ShiftRequest(suggestion.SiteId, suggestion.WorkerId, suggestion.StartsAt, suggestion.EndsAt, suggestion.Reason), site));
             }
 
-            await using var transaction = db.Database.IsRelational()
-                ? await db.Database.BeginTransactionAsync(ct)
-                : null;
             db.Shifts.AddRange(created);
             await db.SaveChangesAsync(ct);
             await ApiHelpers.LogActivityAsync(db, workspaceId, ApiHelpers.Username(principal),

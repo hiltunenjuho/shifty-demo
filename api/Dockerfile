@@ -1,9 +1,9 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-COPY ["Shifty.Api/Shifty.Api.csproj", "Shifty.Api/"]
-RUN dotnet restore "Shifty.Api/Shifty.Api.csproj"
+COPY ["api/Shifty.Api/Shifty.Api.csproj", "api/Shifty.Api/"]
+RUN dotnet restore "api/Shifty.Api/Shifty.Api.csproj"
 COPY . .
-WORKDIR /src/Shifty.Api
+WORKDIR /src/api/Shifty.Api
 RUN dotnet publish "Shifty.Api.csproj" -c Release -o /app/publish /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0

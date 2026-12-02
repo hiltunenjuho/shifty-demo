@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Shifty.Api;
 
@@ -16,6 +18,13 @@ public static partial class ApiHelpers
 
     public static string Username(ClaimsPrincipal principal) =>
         principal.Identity?.Name ?? throw new UnauthorizedAccessException("The account name is missing.");
+
+    public static bool IsGuest(ClaimsPrincipal principal) =>
+        IsGuestUsername(Username(principal));
+
+    public static bool IsGuestUsername(string username) =>
+        username.StartsWith("guest-", StringComparison.Ordinal) &&
+        Guid.TryParseExact(username.AsSpan(6), "N", out _);
 
     public static string HashPassword(string password)
     {
@@ -69,6 +78,27 @@ public static partial class ApiHelpers
     }
 
     public static bool IsValidUsername(string username) => UsernamePattern().IsMatch(username);
+
+    public static async Task<IDbContextTransaction?> LockWorkspaceAsync(ShiftyDbContext db, Guid workspaceId, CancellationToken ct)
+    {
+        if (!db.Database.IsRelational())
+            return null;
+        var transaction = await db.Database.BeginTransactionAsync(ct);
+        try
+        {
+            await LockWorkspaceInTransactionAsync(db, workspaceId, ct);
+            return transaction;
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
+    public static Task<int> LockWorkspaceInTransactionAsync(ShiftyDbContext db, Guid workspaceId, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({workspaceId.ToString()}, 0))", ct);
 
     public static async Task LogActivityAsync(
         ShiftyDbContext db,

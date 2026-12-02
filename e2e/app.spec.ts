@@ -1,11 +1,13 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import type { Shift } from '../src/types'
 
+const startsAt = new Date(Date.now() + 24 * 60 * 60 * 1000)
+const endsAt = new Date(startsAt.getTime() + 2 * 60 * 60 * 1000)
 const worker = {
   id: 'worker-1',
   name: 'Aino Laine',
   skills: ['Office care', 'Floor care'],
-  nextShift: '2026-12-03T08:00:00Z',
+  nextShift: startsAt.toISOString(),
   upcomingCount: 1,
 }
 
@@ -26,8 +28,8 @@ function sampleShift(overrides: Partial<Shift> = {}): Shift {
     siteId: site.id,
     siteName: site.name,
     siteAddress: site.address,
-    startsAt: '2026-12-03T08:00:00Z',
-    endsAt: '2026-12-03T10:00:00Z',
+    startsAt: startsAt.toISOString(),
+    endsAt: endsAt.toISOString(),
     status: 'planned',
     note: null,
     checklist: [{ id: 'task-1', title: 'Reception & glass', done: false }],
@@ -78,6 +80,8 @@ async function mockApi(page: Page) {
       shift = sampleShift({ status: 'needs-cover' })
       return respond({ candidates: [{ id: 'worker-2', name: 'Elias Korhonen', skills: ['Office care', 'Floor care'] }] })
     }
+    if (path.endsWith('/api/shifts/shift-1/cover-candidates') && method === 'GET')
+      return respond({ candidates: [{ id: 'worker-2', name: 'Elias Korhonen', skills: ['Office care', 'Floor care'] }] })
     if (path.endsWith('/api/shifts/shift-1/cover') && method === 'POST') {
       shift = sampleShift({ workerId: 'worker-2', workerName: 'Elias Korhonen', status: 'planned' })
       return respond(shift)
@@ -137,6 +141,10 @@ test('manager can find and confirm a replacement after an absence', async ({ pag
   await page.getByRole('button', { name: 'Try the demo' }).click()
   await page.getByRole('button', { name: 'Find cover' }).first().click()
   await expect(page.getByRole('heading', { name: 'A clear view of what’s next.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Elias Korhonen/ })).toBeVisible()
+  await page.locator('.cover-panel').getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: /Atelier North/ }).click()
+  await page.getByRole('button', { name: 'Find cover' }).click()
   await expect(page.getByRole('button', { name: /Elias Korhonen/ })).toBeVisible()
   await page.getByRole('button', { name: /Elias Korhonen/ }).click()
   await expect(page.getByRole('status')).toContainText('Replacement assigned to the shift.')
@@ -207,6 +215,47 @@ test('offline shift drafts sync when connectivity returns', async ({ page, conte
   await expect(page.getByRole('status')).toContainText('Shift drafts synced.', { timeout: 10_000 })
 })
 
+test('conflicted offline drafts remain visible and can be removed', async ({ page, context }) => {
+  await page.route('**/api/shifts', async route => {
+    if (route.request().method() === 'POST')
+      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'Worker is unavailable.' }) })
+    return route.fallback()
+  })
+  await page.getByRole('button', { name: 'Try the demo' }).click()
+  await context.setOffline(true)
+  await page.getByRole('button', { name: 'Plan a shift' }).first().click()
+  await page.getByLabel('Cleaning site').selectOption(site.id)
+  await page.getByRole('button', { name: 'Save shift' }).click()
+  await context.setOffline(false)
+  await expect(page.getByRole('alert')).toContainText('Worker is unavailable.')
+  await page.getByRole('button', { name: 'Schedule', exact: true }).click()
+  const pending = page.locator('.schedule-item').filter({ hasText: 'Draft' })
+  await pending.getByRole('button').first().click()
+  page.once('dialog', dialog => dialog.accept())
+  await pending.getByRole('button', { name: 'Remove draft' }).click()
+  await expect(pending).toHaveCount(0)
+})
+
+test('corrupted offline drafts are reported and not overwritten', async ({ page, context }) => {
+  await page.evaluate(() => localStorage.setItem('shifty-offline-shifts:demo', '{broken'))
+  await page.getByRole('button', { name: 'Try the demo' }).click()
+  await expect(page.getByRole('alert')).toContainText('Offline drafts could not be read.')
+  await context.setOffline(true)
+  await page.getByRole('button', { name: 'Plan a shift' }).first().click()
+  await page.getByLabel('Cleaning site').selectOption(site.id)
+  await page.getByRole('button', { name: 'Save shift' }).click()
+  expect(await page.evaluate(() => localStorage.getItem('shifty-offline-shifts:demo'))).toBe('{broken')
+})
+
+test('language and theme controls persist across reloads', async ({ page }) => {
+  await page.getByRole('button', { name: 'Vaihda kieleksi suomi' }).click()
+  await expect(page.getByRole('button', { name: 'Kokeile demoa' })).toBeVisible()
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Kokeile demoa' })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+})
+
 test('mobile menu exposes every primary section', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Try the demo' }).click()
@@ -214,3 +263,32 @@ test('mobile menu exposes every primary section', async ({ page }) => {
   await page.getByRole('button', { name: 'Team' }).last().click()
   await expect(page.getByRole('heading', { name: 'The people behind the shine.' })).toBeVisible()
 })
+
+test('modal keeps keyboard focus and returns it when closed', async ({ page }) => {
+  await page.getByRole('button', { name: 'Try the demo' }).click()
+  const trigger = page.getByRole('button', { name: 'Plan a shift' }).first()
+  await trigger.click()
+  const dialog = page.getByRole('dialog', { name: 'New shift' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(dialog.getByRole('button', { name: 'Save shift' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(trigger).toBeFocused()
+})
+
+for (const width of [320, 390, 768, 1440]) {
+  test(`navigation and schedule fit a ${width}px viewport`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.getByRole('button', { name: 'Try the demo' }).click()
+    if (width < 768) {
+      await page.getByRole('button', { name: 'Menu' }).click()
+      await page.getByRole('button', { name: 'Schedule', exact: true }).last().click()
+    } else {
+      await page.getByRole('button', { name: 'Schedule', exact: true }).first().click()
+    }
+    await expect(page.getByRole('heading', { name: 'A clear view of what’s next.' })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+}

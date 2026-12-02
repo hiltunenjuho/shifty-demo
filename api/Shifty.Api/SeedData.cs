@@ -53,7 +53,13 @@ public static class SeedData
     {
         var workspace = new Workspace { Id = Guid.NewGuid(), Name = name, CreatedAt = DateTimeOffset.UtcNow };
         db.Workspaces.Add(workspace);
+        await PopulateWorkspaceAsync(db, workspace, owner, cancellationToken);
+        return workspace;
+    }
 
+    public static async Task PopulateWorkspaceAsync(
+        ShiftyDbContext db, Workspace workspace, string owner, CancellationToken cancellationToken)
+    {
         var workers = new[]
         {
             NewWorker(workspace.Id, "Aino Laine", ["Office care", "Floor care", "Eco products"]),
@@ -87,7 +93,7 @@ public static class SeedData
         };
         db.Sites.AddRange(sites);
 
-        var day = DateTimeOffset.UtcNow.Date.AddDays(1);
+        var day = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero).AddDays(1);
         var shifts = new[]
         {
             NewShift(workspace.Id, workers[0].Id, sites[0], day.AddHours(6), day.AddHours(8), "planned"),
@@ -111,7 +117,6 @@ public static class SeedData
             Action = "workspace.created", Detail = "Created a fictional cleaning workspace.", CreatedAt = DateTimeOffset.UtcNow,
         });
         await db.SaveChangesAsync(cancellationToken);
-        return workspace;
     }
 
     private static Worker NewWorker(Guid workspaceId, string name, string[] skills) => new()

@@ -6,6 +6,8 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: 'http://127.0.0.1:5173/shifty-demo/',
+    locale: 'en-US',
+    colorScheme: 'light',
     launchOptions: { channel: 'chrome' },
     trace: 'retain-on-failure',
   },

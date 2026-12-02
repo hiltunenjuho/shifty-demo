@@ -117,11 +117,11 @@ public sealed class ShiftyDbContext(DbContextOptions<ShiftyDbContext> options) :
 
 public sealed record RegisterRequest(string Username, string Password, string? InviteCode, string? WorkspaceName);
 public sealed record LoginRequest(string Username, string Password);
-public sealed record AuthResponse(string Token, string Username, string Role, string WorkspaceName);
+public sealed record AuthResponse(string Token, string Username, string Role, string WorkspaceName, bool IsDemo, Guid? WorkerId);
 public sealed record WorkerRequest(string Name, string[] Skills);
 public sealed record SiteRequest(string Name, string Address, string VisitNotes, string[] Checklist, string[] RequiredSkills);
-public sealed record ShiftRequest(Guid SiteId, Guid? WorkerId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string? Note);
-public sealed record RecurringShiftRequest(Guid SiteId, Guid? WorkerId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, int Weeks, string? Note);
+public sealed record ShiftRequest(Guid SiteId, Guid? WorkerId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string? Note, Guid? ClientRequestId = null);
+public sealed record RecurringShiftRequest(Guid SiteId, Guid? WorkerId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, int Weeks, string? Note, Guid? ClientRequestId = null, string? TimeZone = null);
 public sealed record ReassignRequest(Guid WorkerId);
 public sealed record AvailabilityRequest(Guid WorkerId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool IsAvailable, string Label);
 public sealed record ClockRequest(string Action);

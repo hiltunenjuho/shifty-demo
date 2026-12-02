@@ -12,9 +12,11 @@ var renderPort = Environment.GetEnvironmentVariable("PORT");
 if (!string.IsNullOrWhiteSpace(renderPort))
     builder.WebHost.UseUrls($"http://0.0.0.0:{renderPort}");
 var connectionUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
+if (builder.Environment.IsProduction() && string.IsNullOrWhiteSpace(connectionUrl))
+    throw new InvalidOperationException("Set DATABASE_URL to a PostgreSQL connection in production.");
 if (!string.IsNullOrWhiteSpace(connectionUrl))
 {
-    var postgres = CreatePostgresConnectionString(connectionUrl);
+    var postgres = CreatePostgresConnectionString(connectionUrl, builder.Environment.IsProduction());
     builder.Services.AddDbContext<ShiftyDbContext>(options => options.UseNpgsql(postgres));
 }
 else
@@ -22,7 +24,7 @@ else
     builder.Services.AddDbContext<ShiftyDbContext>(options => options.UseInMemoryDatabase("shifty-development"));
 }
 
-static string CreatePostgresConnectionString(string value)
+static string CreatePostgresConnectionString(string value, bool requireSsl)
 {
     NpgsqlConnectionStringBuilder postgres;
     if (Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
@@ -44,13 +46,15 @@ static string CreatePostgresConnectionString(string value)
         postgres = new NpgsqlConnectionStringBuilder(value);
     }
 
-    postgres.SslMode = SslMode.Require;
+    if (requireSsl)
+        postgres.SslMode = SslMode.Require;
     return postgres.ConnectionString;
 }
 
-var jwtSecret = builder.Configuration["JWT_SECRET"] ?? "local-only-shifty-signing-key-change-me-123456";
-if (builder.Environment.IsProduction() && jwtSecret.Length < 32)
+var configuredJwtSecret = builder.Configuration["JWT_SECRET"];
+if (builder.Environment.IsProduction() && (string.IsNullOrWhiteSpace(configuredJwtSecret) || configuredJwtSecret.Length < 32))
     throw new InvalidOperationException("Set JWT_SECRET to a random secret of at least 32 characters.");
+var jwtSecret = configuredJwtSecret ?? "local-only-shifty-signing-key-change-me-123456";
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -74,6 +78,7 @@ builder.Services
 
 builder.Services.AddAuthorization(options =>
     options.AddPolicy("ManagerOnly", policy => policy.RequireRole("Manager")));
+builder.Services.AddHostedService<GuestCleanupService>();
 builder.Services.AddHttpClient("llm", client => client.Timeout = TimeSpan.FromSeconds(35));
 builder.Services.AddCors(options =>
 {

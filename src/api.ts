@@ -37,8 +37,8 @@ async function request<T>(path: string, token?: string, init?: RequestInit): Pro
   }
 
   if (!response.ok) {
-    const body = await response.json().catch(() => null) as { error?: string } | null
-    const message = body?.error ||
+    const body = await response.json().catch(() => null) as { error?: string; detail?: string } | null
+    const message = body?.error || body?.detail ||
       (response.status === 401 ? 'Incorrect username or password.' :
         response.status === 429 ? 'Too many requests. Please wait a moment and try again.' :
           `The request failed (${response.status}).`)
@@ -73,19 +73,21 @@ export const api = {
       }),
     }),
   shifts: (token: string) => request<Shift[]>('/api/shifts', token),
-  createShift: (token: string, value: ShiftInput) =>
-    request<Shift>('/api/shifts', token, { method: 'POST', body: JSON.stringify(value) }),
+  createShift: (token: string, value: ShiftInput, clientRequestId?: string) =>
+    request<Shift>('/api/shifts', token, { method: 'POST', body: JSON.stringify({ ...value, clientRequestId }) }),
   updateShift: (token: string, shiftId: string, value: ShiftInput) =>
     request<Shift>(`/api/shifts/${shiftId}`, token, { method: 'PUT', body: JSON.stringify(value) }),
   cancelShift: (token: string, shiftId: string) =>
     request<void>(`/api/shifts/${shiftId}`, token, { method: 'DELETE' }),
-  createRecurring: (token: string, value: ShiftInput, weeks: number) =>
+  createRecurring: (token: string, value: ShiftInput, weeks: number, clientRequestId?: string, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone) =>
     request<{ created: number }>('/api/shifts/recurring', token, {
       method: 'POST',
-      body: JSON.stringify({ ...value, weeks }),
+      body: JSON.stringify({ ...value, weeks, clientRequestId, timeZone }),
     }),
   markAbsence: (token: string, shiftId: string) =>
     request<{ candidates: Array<{ id: string; name: string; skills: string[] }> }>(`/api/shifts/${shiftId}/absence`, token, { method: 'POST' }),
+  coverCandidates: (token: string, shiftId: string) =>
+    request<{ candidates: Array<{ id: string; name: string; skills: string[] }> }>(`/api/shifts/${shiftId}/cover-candidates`, token),
   reassign: (token: string, shiftId: string, workerId: string) =>
     request<Shift>(`/api/shifts/${shiftId}/cover`, token, { method: 'POST', body: JSON.stringify({ workerId }) }),
   clock: (token: string, shiftId: string, action: 'start' | 'stop') =>

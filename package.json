@@ -8,7 +8,10 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "pretest:integration": "dotnet build api/Shifty.Api/Shifty.Api.csproj -o api/Shifty.Api/bin/integration -p:UseAppHost=false",
+    "test:integration": "playwright test --config playwright.integration.config.ts",
+    "test:pwa": "playwright test --config playwright.pwa.config.ts"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.3.4",

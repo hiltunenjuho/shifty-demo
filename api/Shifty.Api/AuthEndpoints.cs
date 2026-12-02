@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Shifty.Api;
 
@@ -23,6 +24,9 @@ public static class AuthEndpoints
             if (await db.Users.AnyAsync(user => user.Username == username, cancellationToken))
                 return Results.Conflict(new { error = "That username is already in use." });
 
+            await using var transaction = db.Database.IsRelational()
+                ? await db.Database.BeginTransactionAsync(cancellationToken)
+                : null;
             Workspace workspace;
             string role;
             Guid? workerId = null;
@@ -36,6 +40,13 @@ public static class AuthEndpoints
                 if (invite is null)
                     return Results.BadRequest(new { error = "This team invite is invalid or has expired." });
 
+                if (transaction is not null)
+                {
+                    await ApiHelpers.LockWorkspaceInTransactionAsync(db, invite.WorkspaceId, cancellationToken);
+                    await db.Entry(invite).ReloadAsync(cancellationToken);
+                    if (invite.UsedAt is not null || invite.ExpiresAt <= DateTimeOffset.UtcNow)
+                        return Results.BadRequest(new { error = "This team invite is invalid or has expired." });
+                }
                 workspace = await db.Workspaces.SingleAsync(item => item.Id == invite.WorkspaceId, cancellationToken);
                 role = "Worker";
                 var worker = await db.Workers.FirstOrDefaultAsync(
@@ -78,7 +89,16 @@ public static class AuthEndpoints
                 CreatedAt = DateTimeOffset.UtcNow,
             };
             db.Users.Add(user);
-            await db.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                return Results.Conflict(new { error = "That username is already in use." });
+            }
+            if (transaction is not null)
+                await transaction.CommitAsync(cancellationToken);
             return Results.Created("/api/me", CreateAuthResponse(user, workspace.Name, configuration));
         }).RequireRateLimiting("auth");
 
@@ -92,6 +112,29 @@ public static class AuthEndpoints
             var user = await db.Users.FirstOrDefaultAsync(item => item.Username == username, cancellationToken);
             if (user is null || string.IsNullOrEmpty(request.Password) || !ApiHelpers.VerifyPassword(request.Password, user.PasswordHash))
                 return Results.Unauthorized();
+
+            if (username == SeedData.DemoUsername)
+            {
+                await using var transaction = db.Database.IsRelational()
+                    ? await db.Database.BeginTransactionAsync(cancellationToken)
+                    : null;
+                var guestName = $"guest-{Guid.NewGuid():N}";
+                var guestWorkspace = await SeedData.CreateWorkspaceAsync(db, guestName, "Bright & Co. Cleaning", cancellationToken);
+                var guest = new AppUser
+                {
+                    Id = Guid.NewGuid(),
+                    WorkspaceId = guestWorkspace.Id,
+                    Username = guestName,
+                    PasswordHash = ApiHelpers.HashPassword(Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))),
+                    Role = "Manager",
+                    CreatedAt = DateTimeOffset.UtcNow,
+                };
+                db.Users.Add(guest);
+                await db.SaveChangesAsync(cancellationToken);
+                if (transaction is not null)
+                    await transaction.CommitAsync(cancellationToken);
+                return Results.Ok(CreateAuthResponse(guest, guestWorkspace.Name, configuration));
+            }
 
             var workspace = await db.Workspaces.SingleAsync(item => item.Id == user.WorkspaceId, cancellationToken);
             return Results.Ok(CreateAuthResponse(user, workspace.Name, configuration));
@@ -115,6 +158,8 @@ public static class AuthEndpoints
             ShiftyDbContext db,
             CancellationToken cancellationToken) =>
         {
+            if (ApiHelpers.IsGuest(principal))
+                return Results.BadRequest(new { error = "Temporary demo workspaces cannot create team invites. Create an account to invite teammates." });
             var workspaceId = ApiHelpers.WorkspaceId(principal);
             var code = Convert.ToHexString(Guid.NewGuid().ToByteArray())[..8];
             var invite = new TeamInvite
@@ -133,5 +178,6 @@ public static class AuthEndpoints
     }
 
     private static AuthResponse CreateAuthResponse(AppUser user, string workspaceName, IConfiguration configuration) =>
-        new(ApiHelpers.CreateToken(user, workspaceName, configuration), user.Username, user.Role, workspaceName);
+        new(ApiHelpers.CreateToken(user, workspaceName, configuration), user.Username, user.Role, workspaceName,
+            user.Username == SeedData.DemoUsername || ApiHelpers.IsGuestUsername(user.Username), user.WorkerId);
 }

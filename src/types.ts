@@ -5,6 +5,8 @@ export interface AuthResponse {
   username: string
   role: Role
   workspaceName: string
+  isDemo: boolean
+  workerId: string | null
 }
 
 export interface Worker {
@@ -46,6 +48,7 @@ export interface Shift {
   clockedInAt: string | null
   clockedOutAt: string | null
   pending?: boolean
+  draftId?: string
 }
 
 export interface Summary {

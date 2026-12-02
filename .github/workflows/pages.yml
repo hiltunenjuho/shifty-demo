@@ -17,6 +17,20 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: shiftytest
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: shiftytest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shiftytest -d shiftytest"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -40,6 +54,12 @@ jobs:
         run: npm run lint && npm run build
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
+      - name: Browser and production PWA tests
+        run: npm run test:e2e -- --workers=1 && npm run test:pwa
+      - name: API and PostgreSQL integration tests
+        run: npm run test:integration
+        env:
+          SHIFTY_TEST_DATABASE_URL: "Host=127.0.0.1;Port=5432;Database=shiftytest;Username=shiftytest;Password=local-test-only;SSL Mode=Disable"
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
