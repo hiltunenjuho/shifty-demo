@@ -11,3 +11,15 @@ api/**/obj/
 *.user
 *.suo
 .neon
+
+# Windows & VS Code clutter
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Temporary exports & logs
+workspace-dump.txt
+*.log
