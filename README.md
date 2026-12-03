@@ -8,7 +8,7 @@ Shifty on erästä työhakemusta varten rakennettu selainpohjainen minidemo. Sen
 
 ## Kokeile
 
-- **Demolinkki:** [shifty-demo.onrender.com](https://shifty-demo.onrender.com/) — julkaistun demon työnkulut on vielä tarkistettava.
+- **Demolinkki:** [shifty-demo.onrender.com](https://shifty-demo.onrender.com/) — julkaistu demo on hyväksytty työpöydällä ja mobiililaitteilla.
 - **Lähdekoodi:** [github.com/hiltunenjuho/shifty-demo](https://github.com/hiltunenjuho/shifty-demo).
 
 | Rooli | Käyttäjätunnus | Salasana |
@@ -27,7 +27,7 @@ Ensimmäisellä kirjautumisella näytetään roolikohtainen opastus. Sen voi ohi
 3. Etusivun **Arvo demotilanne** tarjoaa esimerkkitilanteen, jonka voi ratkaista olemassa olevilla toiminnoilla. Arpominen ei itsessään muuta tietoja.
 4. Kirjaudu ulos ja kokeile työntekijän roolia erillisessä työtilassa: avaa Ainon vuoro, merkitse tehtäviä ja aloita tai päätä vuoro.
 
-Esihenkilö voi myös tarkastella tiimiä ja kohteita, kirjata saatavuutta ja käyttää tekoälysuunnittelijaa, kun palvelun omistaja on määrittänyt Groq-avaimen. Tekoälyn ehdotukset tarkistetaan eikä niitä tallenneta ilman erillistä hyväksyntää.
+Esihenkilö voi myös lisätä työntekijöitä ja kohteita, kirjata saatavuutta, luoda toistuvia vuoroja, katsoa viikkoanalytiikkaa ja tapahtumahistoriaa sekä käyttää tekoälysuunnittelijaa. Tekoälyn ehdotukset validoidaan eikä niitä tallenneta ilman erillistä hyväksyntää. Rekisteröityneet esihenkilötilit voivat luoda kertakäyttöisiä kutsuja, joilla työntekijä liittyy samaan työtilaan; kutsuja ei voi luoda väliaikaisessa demotyötilassa.
 
 ## Kuvitteellinen tiimi
 
@@ -38,6 +38,33 @@ Esihenkilö voi myös tarkastella tiimiä ja kohteita, kirjata saatavuutta ja k�
 | Mila Virtanen | Tiimin jäsen | Kotisiivous, ekologiset tuotteet, avainvastuu |
 | Noah Niemi | Tiimin jäsen | Toimistosiivous, avainvastuu, lattianhoito |
 | Lumi Salonen | Tiimin jäsen | Kotisiivous, ikkunanpesu, ekologiset tuotteet |
+
+## Mitä projekti sisältää
+
+- **Tilat ja tunnistus:** kirjautuminen, uuden esihenkilötyötilan rekisteröinti, kertakäyttöiset työntekijäkutsut sekä väliaikaiset erilliset demotyötilat.
+- **Työnjohto:** vuorojen luonti, muokkaus, peruuttaminen ja viikkotoisto; työntekijöiden, kohteiden, osaamisen ja saatavuuden hallinta.
+- **Poikkeustilanteet:** päällekkäisyyksien ja osaamisvaatimusten tarkistus, sijaisten etsintä ja vuoron siirto.
+- **Työntekijätyönkulku:** omien vuorojen näkyminen, työaikakirjaus ja tehtävälistan suoritus.
+- **Tilannekuva:** ilmoitukset, tapahtumahistoria ja viikkotason työkuormatilasto.
+- **AI ja PWA:** validoitavat Groq-ehdotukset sekä asennettava sovelluskuori ja käyttäjäkohtainen offline-vuoroluonnosjono.
+- **Rajaus:** tavoitteena on toimiva kuvitteellinen työnhakudemo, ei tuotantotason siivousyrityksen järjestelmä.
+
+## Repositorion rakenne
+
+| Polku | Vastuu |
+| --- | --- |
+| `src/` | React-käyttöliittymä, API-asiakas ja tyypit; käynnistys tapahtuu `main.tsx`-tiedostosta |
+| `api/Shifty.Api/` | ASP.NET Core -minimal API; `Program.cs` kytkee tietokannan, JWT:n, CORS:n, rajoitukset ja endpoint-moduulit |
+| `api/Dockerfile` | API:n monivaiheinen .NET 10 -julkaisukuva |
+| `e2e/` | Mockatut selain- ja käyttöliittymätestit |
+| `integration/` | API-, selain-, rinnakkaisuus- ja simuloidun AI-palvelun integraatiotestit |
+| `pwa/` | Tuotantobuildin offline- ja asennusresurssien testi |
+| `public/` | PWA-ikonit ja muut suoraan julkaistavat resurssit |
+| `vite.config.ts` | Frontend, build ja PWA:n Workbox-konfiguraatio |
+| `render.yaml` | Renderin frontend- ja API-palvelut sekä niiden ympäristömuuttujien viittaukset |
+| `neon.ts` | Valinnainen Neon-haarojen elinkaari- ja `@neon/config`-asetus |
+
+Arkkitehtuuri ja pääpolut on kuvattu yksityiskohtaisemmin [ARCHITECTURE.md](ARCHITECTURE.md):ssä.
 
 ## Käynnistä paikallisesti
 
@@ -56,15 +83,16 @@ Tarvitset Node.js:n (Render-build käyttää versiota 22), npm:n ja .NET 10 SDK:
 
 Paikallinen Development-API käyttää oletuksena muistissa olevaa tietokantaa; tiedot katoavat API:n uudelleenkäynnistyksessä. Se ei tarvitse tietokantaa eikä salaisuuksia ydintoimintoihin. AI vaatii kuitenkin `GROQ_API_KEY`-ympäristömuuttujan API-prosessille ja toimivan palveluntarjoajayhteyden. Käytä vain kuvitteellisia tietoja. Tuotantoon tarvitaan PostgreSQL ja erillinen JWT-salaisuus; katso [ROADMAP](ROADMAP.md).
 
-Neon CLI:n `neon deploy` voi tallentaa yhteysasetukset Gitin ulkopuolelle `.env.local`-tiedostoon. ASP.NET Core -API ei lue tätä tiedostoa automaattisesti: aseta `DATABASE_URL` API-prosessin ympäristömuuttujaksi ennen käynnistystä. Käytä paikalliseen kehitykseen ja testaukseen erillistä tietokantaa tai Neon-haaraa, älä tuotantotietokantaa. Renderissä `DATABASE_URL` asetetaan palvelun Environment-näkymässä; paikallinen `.env.local` ei siirry sinne automaattisesti. Yhteysmerkkijono on salaisuus.
+Jos kehität PostgreSQL-yhteydellä, kopioi ympäristömuuttujien nimet [api/.env.example](api/.env.example)-tiedostosta ja aseta arvot API-prosessin ympäristöön. ASP.NET Core ei lataa projektin `.env`-tiedostoa automaattisesti. Käytä paikalliseen kehitykseen ja testaukseen erillistä tietokantaa tai Neon-haaraa, älä tuotantotietokantaa. [neon.ts](neon.ts) määrittää valinnaisen `@neon/config`-haarapolitiikan, mutta ei siirrä yhteysmerkkijonoa API-prosessiin. Renderissä salaisuudet asetetaan palvelun Environment-näkymässä; yhteysmerkkijonoa ei pidä lisätä repoositorioon.
 
 ## Toteutus
 
 - **Käyttöliittymä:** React, TypeScript ja Vite; suomi ja englanti sekä asennettava PWA.
-- **Palvelin:** ASP.NET Core -rajapinta, JWT-tunnistautuminen ja työtilakohtainen tietojen rajaus.
+- **Palvelin:** ASP.NET Core 10 -minimal API, JWT-tunnistautuminen, roolirajat, pyyntörajat ja työtilakohtainen tietojen rajaus.
 - **Tietokanta:** PostgreSQL tuotannossa; EF Core InMemory paikallisessa kehityksessä ilman tietokantayhteyttä.
 - **AI:** palvelimen kautta käytettävä Groq. Palvelulle lähetetään käyttäjän pyyntö ja rajattu pseudonymisoitu vuorosuunnittelukonteksti; avain ei kuulu selaimeen. Käytä vain kuvitteellisia tietoja.
 - **Offline:** asennettu sovelluskuori ja paikallisesti jonotetut uudet vuoroluonnokset. API-vastauksia ei tallenneta offline-välimuistiin.
+- **Erillisyys:** jokainen demokirjautuminen saa oman väliaikaisen työtilan; rekisteröity työtila voi jakaa tietonsa kutsuttujen työntekijätilien kanssa.
 
 ## Testaus
 
@@ -76,12 +104,12 @@ npm run test:integration
 npm run test:pwa
 ```
 
-Testit käyttävät Playwrightia ja paikallisesti asennettua Chromea. PWA-testi tarvitsee ensin onnistuneen buildin. Integraatiotesti käyttää oletuksena muistitietokantaa ja simuloitua AI-palveluntarjoajaa; PostgreSQL:n rinnakkaisuustesti tarvitsee erillisen testitietokannan `SHIFTY_TEST_DATABASE_URL`-muuttujassa. Älä käytä tuotantotietokantaa testaukseen. Todellisen Groq-yhteyden ja julkaistun ympäristön toimivuus pitää tarkistaa erikseen.
+Testit käyttävät Playwrightia ja paikallisesti asennettua Chromea. PWA-testi tarvitsee ensin onnistuneen buildin. Integraatiotesti käyttää oletuksena muistitietokantaa ja simuloitua AI-palveluntarjoajaa; PostgreSQL:n rinnakkaisuustesti tarvitsee erillisen testitietokannan `SHIFTY_TEST_DATABASE_URL`-muuttujassa. Älä käytä tuotantotietokantaa testaukseen.
 
-Paikallisesti lint, build, selaintestit, PWA-testi ja muistitietokannan integraatiot on ajettu onnistuneesti. PostgreSQL:n rinnakkaisuustesti jäi ajamatta, koska paikallista testitietokantaa ei ollut käytettävissä.
+Lint, build, selain-, PWA- ja integraatiotestit sekä PostgreSQL:n rinnakkaisuustesti on ajettu onnistuneesti. Julkaisun Render/Neon-polku, oikea Groq-yhteys ja mobiili- sekä työpöytänäkymät on hyväksytty erikseen. Palveluntarjoajan asetusten, mallin tai käytettävissä olevien selainten muuttuessa hyväksyntä pitää uusia.
 
 ## Rajaukset ja jatkotoimet
 
-Julkaisu, tarvittavat salaisuudet, todellisen AI-yhteyden ja laitetestauksen tarkistus sekä valmistumisen kriteerit kuvataan [roadmapissa](ROADMAP.md). Tuotantotietokannan skeema luodaan tällä hetkellä `EnsureCreated`-toiminnolla, ei migraatioilla: olemassa olevaa skeemaa ei päivitetä automaattisesti. Ilmaispalvelujen käyttörajoitukset, saatavuus ja mahdolliset maksut on tarkistettava palveluntarjoajilta.
+Julkaisun, tarvittavien salaisten arvojen ja hyväksymisen operatiiviset ohjeet sekä tunnetut rajaukset kuvataan [roadmapissa](ROADMAP.md). Tuotantotietokannan skeema luodaan edelleen `EnsureCreated`-toiminnolla, ei migraatioilla: olemassa olevaa skeemaa ei päivitetä automaattisesti. Ilmaispalvelujen käyttörajoitukset, saatavuus ja mahdolliset maksut on tarkistettava palveluntarjoajilta.
 
 Lisenssi: [MIT](LICENSE).

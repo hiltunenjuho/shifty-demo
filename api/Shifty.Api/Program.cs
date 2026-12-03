@@ -47,7 +47,7 @@ static string CreatePostgresConnectionString(string value, bool requireSsl)
     }
 
     if (requireSsl)
-        postgres.SslMode = SslMode.Require;
+        postgres.SslMode = SslMode.VerifyFull;
     return postgres.ConnectionString;
 }
 

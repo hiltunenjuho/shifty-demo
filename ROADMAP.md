@@ -1,6 +1,6 @@
 # Shiftyn roadmap
 
-Tavoitteena on selkeä ja luotettava **työnhakudemo**, ei valmis kaupallinen tuote. Demo on valmis, kun molemmat roolit, keskeiset työnkulut ja poikkeustilanteet toimivat julkaistussa ympäristössä, tekoälyapuri vastaa, ohjeet ovat ajan tasalla ja jäljellä olevat rajoitukset ovat näkyvissä.
+Tavoitteena on selkeä ja luotettava **työnhakudemo**, ei valmis kaupallinen tuote. Demo on nyt hyväksytty: molemmat roolit, keskeiset työnkulut ja poikkeustilanteet toimivat julkaistussa ympäristössä, tekoälyapuri vastaa, ohjeet vastaavat nykykoodia ja jäljellä olevat rajaukset on kuvattu.
 
 ## Kanban: mitä on tehty ja mitä seuraavaksi?
 
@@ -13,17 +13,18 @@ Arkkitehtuurin kokonaiskuva ja teknologiavärien selite ovat [ARCHITECTURE.md](A
 - [x] PWA, selaimen offline-vuoroluonnokset ja Playwright-testit.
 - [x] Docker- ja Render-konfiguraatiot frontendille ja API:lle.
 - [x] Arkkitehtuurikartta ja sen teknologia- sekä tilaselitteet.
+- [x] Repositorion rakenne on siivottu: frontend, API, testit, julkaisukonfiguraatio ja dokumentaatio on rajattu selkeisiin kokonaisuuksiin.
 
-### 🚧 Varmistettava ennen valmista demoa
+### ✅ Hyväksytty julkaisussa
 
-- [ ] Neon- ja Render-asetukset sekä julkaistu demo toimivat päästä päähän.
-- [ ] Oikea Groq-avain ja käytettävissä oleva malli toimivat julkaistussa API:ssa.
-- [ ] PostgreSQL:n rinnakkaisuustesti ja julkaistun demon hyväksyntätestit on ajettu.
-- [ ] Mobiili- ja työpöytänäkymät sekä PWA on tarkistettu oikeilla laitteilla.
+- [x] Neon- ja Render-asetukset sekä julkaistu demo toimivat päästä päähän.
+- [x] Oikea Groq-avain ja käytettävissä oleva malli toimivat julkaistussa API:ssa.
+- [x] PostgreSQL:n rinnakkaisuustesti ja julkaistun demon hyväksyntätestit on ajettu.
+- [x] Mobiili- ja työpöytänäkymät sekä PWA on tarkistettu oikeilla laitteilla.
 
 ### 🔄 Päivityskäytäntö
 
-Kun jokin vaihe tai tekninen osa valmistuu, päivitä tämän Kanbanin tehtävä ja vaiheiden tilataulukko sekä [arkkitehtuurikartta](ARCHITECTURE.md) samalla kertaa. Pidä koodissa toteutettu ja julkaistussa ympäristössä varmennettu tila erillään; älä siirrä tehtävää valmiiksi pelkän konfiguraation perusteella.
+Kun koodi, infrastruktuuri tai hyväksyntä muuttuu, päivitä tämän Kanbanin tehtävä, vaiheiden tilataulukko, [README](README.md) ja [arkkitehtuurikartta](ARCHITECTURE.md) samalla kertaa. Pidä koodissa toteutettu ja julkaistussa ympäristössä varmennettu tila erillään; älä merkitse hyväksyntää valmiiksi pelkän konfiguraation perusteella.
 
 ## Vaiheet ja nykytila
 
@@ -31,10 +32,10 @@ Kun jokin vaihe tai tekninen osa valmistuu, päivitä tämän Kanbanin tehtävä
 | --- | --- | --- |
 | 1. Perusta | React-käyttöliittymä, ASP.NET Core -API, työtilat ja kuvitteelliset lähtötiedot | Toteutettu koodissa |
 | 2. Työnkulut | Vuorosuunnittelu, poissaolo ja sijainen, työntekijän vuoro ja tehtävälista | Toteutettu koodissa |
-| 3. Kokeiltavuus | Kaksi erillistä demoroolia, arvottavat tilanteet, roolikohtainen opastus ja uloskirjautuminen | Toteutettu koodissa; tarkista testitulokset |
-| 4. Laatu | Kielten ja ulkoasun viimeistely, automaattiset testit ja laitetarkistukset | Lint, build, selaintestit, PWA-testi ja muistitietokannan integraatiot läpäisty; PostgreSQL:n rinnakkaisuustesti ja oikeiden laitteiden tarkistus tekemättä |
-| 5. Julkaisu | Render, Neon ja Groq | Omistajan asetukset ja julkaistun demon tarkistus tarvitaan; julkaisua ei ole tässä vahvistettu |
-| 6. Valmis demo | Molemmat roolit, työnkulut, poikkeus ja AI toimivat julkaistuna; dokumentaatio ja rajoitukset vastaavat todellisuutta | Valmis vasta hyväksyntätarkistusten jälkeen |
+| 3. Kokeiltavuus | Kaksi erillistä demoroolia, arvottavat tilanteet, roolikohtainen opastus ja uloskirjautuminen | Toteutettu, testattu ja hyväksytty |
+| 4. Laatu | Kielten ja ulkoasun viimeistely, automaattiset testit, PostgreSQL-rinnakkaisuus ja laitetarkistukset | Lint, build, selain-, PWA- ja integraatiotestit sekä oikeat laitetarkistukset hyväksytty |
+| 5. Julkaisu | Render, Neon ja Groq | Julkaistu ja tarkistettu päästä päähän |
+| 6. Valmis demo | Molemmat roolit, työnkulut, poikkeus ja AI toimivat julkaistuna; dokumentaatio ja rajoitukset vastaavat todellisuutta | Hyväksytty |
 
 ## Ennen aloittamista
 
@@ -91,7 +92,7 @@ API lähettää Groqille käyttäjän kirjoittaman pyynnön sekä rajatun pseudo
 ## 4. Tarkista käyttöliittymän julkaisu Renderissä
 
 1. Avaa Blueprintin luoman `shifty-demo`-palvelun deploy-loki ja varmista, että build onnistui. Render julkaisee uuden version, kun valittuun haaraan työnnetään muutoksia.
-2. Avaa Renderin ilmoittama frontend-osoite ja tarkista molempien demoroolien kirjautuminen. Lisää varmistettu osoite README:hen.
+2. Avaa Renderin ilmoittama frontend-osoite ja tarkista molempien demoroolien kirjautuminen. Pidä varmistettu osoite [README](README.md):ssä ajan tasalla.
 3. Frontendin build ei automaattisesti aja lint- tai testikomentoja; ne ajetaan erikseen ennen demon hyväksymistä. Jos `VITE_API_URL` muuttuu, deployaa frontend uudelleen, sillä osoite sisällytetään buildiin.
 
 Ohje: [Render Static Sites](https://render.com/docs/static-sites).
@@ -109,5 +110,5 @@ Ohje: [Render Static Sites](https://render.com/docs/static-sites).
 - Työtilat ja tiimit ovat kuvitteellisia. Julkisia demotunnuksia ei saa käyttää oikeaan työhön.
 - Demokirjautuminen luo joka kerta uuden eristetyn työtilan. Vierastoken vanhenee kahdeksassa tunnissa ja työtilat siivotaan aikaisintaan 24 tunnin jälkeen, tunnin välein tai palvelun käynnistyessä.
 - `EnsureCreated` luo puuttuvan tietokantaskeeman mutta ei päivitä olemassa olevaa skeemaa. Jos skeema muuttuu käytössä olevaan tietokantaan, suunnittele migraatio ja varmuuskopiointi ennen deployta; älä poista olemassa olevaa tietokantaa automaattisesti. Myös mahdollinen vanha käyttäjätunnus `demo-worker` voi vaatia omistajan selvitystä ennen käyttöönottoa.
-- Offline-luonnokset säilyvät selaimessa, mutta eivät tee API:sta offline-tilassa käytettävää. PWA-asennus ja mobiililaitteiden toiminta on tarkistettava oikeilla laitteilla.
-- Groqin mallit, kiintiöt ja saatavuus voivat muuttua. Testaa oikealla palvelulla ennen demon jakamista.
+- Offline-luonnokset säilyvät selaimessa, mutta eivät tee API:sta offline-tilassa käytettävää. PWA-ominaisuuksien lopullinen käytettävyys riippuu selaimesta, HTTPS-yhteydestä ja Service Workerin käyttöönotosta.
+- Groqin mallit, kiintiöt ja saatavuus voivat muuttua. Julkaisu on hyväksytty nykyisellä asetuksella, mutta palveluntarjoajan muutos voi edellyttää uuden mallin tai käyttörajojen tarkistusta.
