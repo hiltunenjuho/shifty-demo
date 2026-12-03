@@ -19,6 +19,8 @@ public static class AuthEndpoints
             var username = request.Username?.Trim().ToLowerInvariant() ?? "";
             if (!ApiHelpers.IsValidUsername(username))
                 return Results.BadRequest(new { error = "Use 3–32 letters, numbers, dots, dashes or underscores for the username." });
+            if (username is SeedData.DemoUsername or SeedData.DemoWorkerUsername)
+                return Results.Conflict(new { error = "That username is reserved for the demo." });
             if (string.IsNullOrEmpty(request.Password) || request.Password.Length < 12)
                 return Results.BadRequest(new { error = "Use a password with at least 12 characters." });
             if (await db.Users.AnyAsync(user => user.Username == username, cancellationToken))
@@ -113,20 +115,25 @@ public static class AuthEndpoints
             if (user is null || string.IsNullOrEmpty(request.Password) || !ApiHelpers.VerifyPassword(request.Password, user.PasswordHash))
                 return Results.Unauthorized();
 
-            if (username == SeedData.DemoUsername)
+            if (username is SeedData.DemoUsername or SeedData.DemoWorkerUsername)
             {
                 await using var transaction = db.Database.IsRelational()
                     ? await db.Database.BeginTransactionAsync(cancellationToken)
                     : null;
                 var guestName = $"guest-{Guid.NewGuid():N}";
                 var guestWorkspace = await SeedData.CreateWorkspaceAsync(db, guestName, "Bright & Co. Cleaning", cancellationToken);
+                var workerId = username == SeedData.DemoWorkerUsername
+                    ? (await db.Workers.SingleAsync(item => item.WorkspaceId == guestWorkspace.Id &&
+                        item.Name == SeedData.DemoWorkerName, cancellationToken)).Id
+                    : (Guid?)null;
                 var guest = new AppUser
                 {
                     Id = Guid.NewGuid(),
                     WorkspaceId = guestWorkspace.Id,
                     Username = guestName,
                     PasswordHash = ApiHelpers.HashPassword(Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))),
-                    Role = "Manager",
+                    Role = workerId is null ? "Manager" : "Worker",
+                    WorkerId = workerId,
                     CreatedAt = DateTimeOffset.UtcNow,
                 };
                 db.Users.Add(guest);

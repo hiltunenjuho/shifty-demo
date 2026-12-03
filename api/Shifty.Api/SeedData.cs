@@ -6,7 +6,9 @@ namespace Shifty.Api;
 public static class SeedData
 {
     public const string DemoUsername = "demo";
+    public const string DemoWorkerUsername = "demo-worker";
     public const string DemoPassword = "ShiftyDemo2026!";
+    public const string DemoWorkerName = "Aino Laine";
     public const string DevelopmentUsername = "dev";
     public const string DevelopmentPassword = "ShiftyDev2026!";
 
@@ -24,6 +26,29 @@ public static class SeedData
                 Username = DemoUsername,
                 PasswordHash = ApiHelpers.HashPassword(DemoPassword),
                 Role = "Manager",
+                CreatedAt = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var demoManager = await db.Users.SingleAsync(user => user.Username == DemoUsername, cancellationToken);
+        var demoWorker = await db.Users.SingleOrDefaultAsync(user => user.Username == DemoWorkerUsername, cancellationToken);
+        if (demoWorker is not null &&
+            (demoWorker.WorkspaceId != demoManager.WorkspaceId || demoWorker.Role != "Worker"))
+            throw new InvalidOperationException("The reserved demo-worker username already belongs to another account. Resolve the conflict before starting the API.");
+
+        if (demoWorker is null)
+        {
+            var worker = await db.Workers.SingleAsync(
+                item => item.WorkspaceId == demoManager.WorkspaceId && item.Name == DemoWorkerName, cancellationToken);
+            db.Users.Add(new AppUser
+            {
+                Id = Guid.NewGuid(),
+                WorkspaceId = demoManager.WorkspaceId,
+                Username = DemoWorkerUsername,
+                PasswordHash = ApiHelpers.HashPassword(DemoPassword),
+                Role = "Worker",
+                WorkerId = worker.Id,
                 CreatedAt = DateTimeOffset.UtcNow,
             });
             await db.SaveChangesAsync(cancellationToken);

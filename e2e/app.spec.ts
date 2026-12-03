@@ -50,8 +50,11 @@ async function mockApi(page: Page) {
     const respond = (body: unknown, status = 200) =>
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
-    if (path.endsWith('/api/auth/login') && method === 'POST')
-      return respond({ token: 'test-token', username: 'demo', role: 'Manager', workspaceName: 'Bright & Co. Cleaning' })
+    if (path.endsWith('/api/auth/login') && method === 'POST') {
+      const { username } = route.request().postDataJSON() as { username: string }
+      const isWorker = username === 'demo-worker'
+      return respond({ token: 'test-token', username, role: isWorker ? 'Worker' : 'Manager', workerId: isWorker ? worker.id : null, isDemo: true, workspaceName: 'Bright & Co. Cleaning' })
+    }
     if (path.endsWith('/api/me'))
       return respond({ username: 'demo', role: 'Manager', workspaceName: 'Bright & Co. Cleaning', workerId: null })
     if (path.endsWith('/api/workers'))
@@ -124,6 +127,137 @@ async function mockApi(page: Page) {
 test.beforeEach(async ({ page }) => {
   await mockApi(page)
   await page.goto('./')
+  await page.evaluate(() => {
+    sessionStorage.setItem('shifty-tutorial:Manager', 'done')
+    sessionStorage.setItem('shifty-tutorial:Worker', 'done')
+  })
+})
+
+test('tutorial is remembered per role and can be reopened', async ({ page }) => {
+  await page.evaluate(() => {
+    sessionStorage.removeItem('shifty-tutorial:Manager')
+    sessionStorage.removeItem('shifty-tutorial:Worker')
+  })
+  await page.getByRole('button', { name: 'Try the demo as manager', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Shifty tutorial' })).toContainText('Today')
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(page.getByRole('dialog')).toContainText('Shifts and absences')
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await page.reload()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('button', { name: 'Open tutorial' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Today')
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByRole('button', { name: 'Try as a worker' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Aino Laine')
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await expect(page.getByRole('button', { name: 'AI planner' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByRole('button', { name: 'Try as a worker' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByRole('button', { name: 'Try the demo as manager', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('login shows both demo roles without unavailable navigation on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0)
+  await expect(page.getByText('Manager: demo / ShiftyDemo2026!')).toBeVisible()
+  await expect(page.getByText('Worker: demo-worker / ShiftyDemo2026!')).toBeVisible()
+  await page.getByRole('button', { name: 'Vaihda kieleksi suomi' }).click()
+  await expect(page.getByText('Työntekijä: demo-worker / ShiftyDemo2026!')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  const bounds = await page.getByRole('button', { name: 'Kokeile työntekijänä' }).boundingBox()
+  expect(bounds).not.toBeNull()
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320)
+})
+
+test('tutorial describes registered accounts without demo-only details', async ({ page }) => {
+  await page.evaluate(() => {
+    sessionStorage.removeItem('shifty-tutorial:Manager')
+    sessionStorage.removeItem('shifty-tutorial:Worker')
+  })
+  await page.route('**/api/auth/login', async route => {
+    const { username } = route.request().postDataJSON() as { username: string }
+    const isWorker = username === 'worker-test'
+    await route.fulfill({ json: { token: 'test-token', username, role: isWorker ? 'Worker' : 'Manager', workerId: isWorker ? worker.id : null, isDemo: false, workspaceName: 'Test' } })
+  })
+  const login = async (username: string) => {
+    await page.getByLabel('Username').fill(username)
+    await page.getByLabel('Password').fill('fictional-password')
+    await page.locator('.auth-form').getByRole('button', { name: 'Sign in' }).click()
+  }
+  await login('manager-test')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByRole('dialog')).not.toContainText('demo scenario')
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await login('worker-test')
+  await expect(page.getByRole('dialog')).toContainText('Your workday')
+  await expect(page.getByRole('dialog')).not.toContainText('Aino Laine')
+})
+
+test('navigation and primary button do not shift on hover or selection', async ({ page }) => {
+  await page.getByRole('button', { name: 'Try the demo' }).click()
+  const plan = page.getByRole('button', { name: 'Plan a shift' }).first()
+  const beforeHover = await plan.boundingBox()
+  await plan.hover()
+  const afterHover = await plan.boundingBox()
+  expect(beforeHover).not.toBeNull()
+  expect(afterHover).not.toBeNull()
+  expect(Math.abs(afterHover!.y - beforeHover!.y)).toBeLessThan(0.5)
+  const team = page.getByRole('button', { name: 'Team', exact: true }).first()
+  const beforeSelect = await team.boundingBox()
+  await page.getByRole('button', { name: 'Schedule', exact: true }).first().click()
+  const afterSelect = await team.boundingBox()
+  expect(beforeSelect).not.toBeNull()
+  expect(afterSelect).not.toBeNull()
+  expect(Math.abs(afterSelect!.x - beforeSelect!.x)).toBeLessThan(0.5)
+})
+
+test('demo absence scenario starts the existing cover workflow', async ({ page }) => {
+  await page.getByRole('button', { name: 'Try the demo as manager', exact: true }).click()
+  await expect(page.getByText('Aino Laine').first()).toBeVisible()
+  await page.evaluate(() => { Math.random = () => 0 })
+  await page.getByRole('button', { name: 'Draw a scenario' }).click()
+  const scenario = page.locator('.scenario-panel')
+  await expect(scenario).toContainText('Aino Laine is absent')
+  await scenario.getByRole('button', { name: 'Find cover' }).click()
+  await expect(page.getByRole('button', { name: /Elias Korhonen/ })).toBeVisible()
+})
+
+test('new-shift scenario opens planning without changing data when drawn', async ({ page }) => {
+  let writes = 0
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.startsWith('/api/shifts') && request.method() !== 'GET')
+      writes++
+  })
+  await page.getByRole('button', { name: 'Try the demo as manager', exact: true }).click()
+  await expect(page.getByText('Aino Laine').first()).toBeVisible()
+  await page.evaluate(() => { Math.random = () => 0.99 })
+  await page.getByRole('button', { name: 'Draw a scenario' }).click()
+  const scenario = page.locator('.scenario-panel')
+  await expect(scenario).toContainText('extra cleaning visit')
+  expect(writes).toBe(0)
+  await scenario.getByRole('button', { name: 'Plan a shift' }).click()
+  await expect(page.getByRole('dialog', { name: 'New shift' })).toBeVisible()
+  expect(writes).toBe(0)
+})
+
+test('absence scenario explains when its shift is no longer eligible', async ({ page }) => {
+  await page.getByRole('button', { name: 'Try the demo as manager', exact: true }).click()
+  await expect(page.getByText('Aino Laine').first()).toBeVisible()
+  await page.evaluate(() => { Math.random = () => 0 })
+  await page.getByRole('button', { name: 'Draw a scenario' }).click()
+  await page.getByRole('button', { name: 'Clock in' }).first().click()
+  await expect(page.locator('.scenario-panel')).toContainText('no longer available')
 })
 
 test('demo manager can create a shift', async ({ page }) => {
@@ -261,7 +395,7 @@ test('mobile menu exposes every primary section', async ({ page }) => {
   await page.getByRole('button', { name: 'Try the demo' }).click()
   await page.getByRole('button', { name: 'Menu' }).click()
   await page.getByRole('button', { name: 'Team' }).last().click()
-  await expect(page.getByRole('heading', { name: 'The people behind the shine.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Team and sites.' })).toBeVisible()
 })
 
 test('modal keeps keyboard focus and returns it when closed', async ({ page }) => {

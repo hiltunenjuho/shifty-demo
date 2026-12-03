@@ -29,7 +29,7 @@ test('demo reset restores shifts to the same workspace', async ({ request }) => 
 test('demo visitors have independent workspaces', async ({ request }) => {
   const credentials = { username: 'demo', password: 'ShiftyDemo2026!' }
   const firstLogin = await request.post(`${api}/api/auth/login`, { data: credentials })
-  const secondLogin = await request.post(`${api}/api/auth/login`, { data: credentials })
+  const secondLogin = await request.post(`${api}/api/auth/login`, { data: { ...credentials, username: 'demo-worker' } })
   const first = await firstLogin.json() as { token: string; username: string; isDemo: boolean }
   const second = await secondLogin.json() as { token: string; username: string; isDemo: boolean }
   expect(first.isDemo).toBe(true)
@@ -39,8 +39,29 @@ test('demo visitors have independent workspaces', async ({ request }) => {
   expect(firstShifts).toHaveLength(7)
   expect(secondShifts).toHaveLength(7)
   expect(firstShifts[0].id).not.toBe(secondShifts[0].id)
-  expect((await request.delete(`${api}/api/shifts/${firstShifts[0].id}`, { headers: headers(second.token) })).status()).toBe(404)
+  expect((await request.delete(`${api}/api/shifts/${secondShifts[0].id}`, { headers: headers(first.token) })).status()).toBe(404)
   expect((await request.post(`${api}/api/team/invites`, { headers: headers(first.token) })).status()).toBe(400)
+})
+
+test('demo worker has an isolated workspace and can only work on their own shift', async ({ request }) => {
+  const login = async (username: string) => {
+    const response = await request.post(`${api}/api/auth/login`, { data: { username, password: 'ShiftyDemo2026!' } })
+    expect(response.ok()).toBeTruthy()
+    return response.json() as Promise<{ token: string; role: string; workerId: string | null; isDemo: boolean }>
+  }
+  const worker = await login('demo-worker')
+  expect(worker.role).toBe('Worker')
+  expect(worker.isDemo).toBe(true)
+  expect(worker.workerId).not.toBeNull()
+  const auth = headers(worker.token)
+  const shifts = await (await request.get(`${api}/api/shifts`, { headers: auth })).json() as Array<{ id: string; workerId: string; checklist: Array<{ id: string }> }>
+  const own = shifts.find(shift => shift.workerId === worker.workerId)!
+  const other = shifts.find(shift => shift.workerId !== worker.workerId)!
+  expect(own).toBeTruthy()
+  expect((await request.patch(`${api}/api/shifts/${own.id}/checklist`, { headers: auth, data: { itemId: own.checklist[0].id, done: true } })).status()).toBe(200)
+  expect((await request.post(`${api}/api/shifts/${own.id}/clock`, { headers: auth, data: { action: 'start' } })).status()).toBe(200)
+  expect((await request.patch(`${api}/api/shifts/${other.id}/checklist`, { headers: auth, data: { itemId: other.checklist[0].id, done: true } })).status()).toBe(403)
+  expect((await request.post(`${api}/api/shifts/${own.id}/absence`, { headers: auth })).status()).toBe(403)
 })
 
 test('workers cannot change another worker’s checklist', async ({ request }) => {
@@ -185,6 +206,7 @@ test('AI plans require approval and reject provider and suggestion failures', as
 test('real browser can create a shift through the API', async ({ page }) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Try the demo' }).click()
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Good to see you.' })).toBeVisible()
   await page.getByRole('button', { name: 'Plan a shift' }).first().click()
   const site = page.getByLabel('Cleaning site')
@@ -197,4 +219,23 @@ test('real browser can create a shift through the API', async ({ page }) => {
   const details = page.locator('.schedule-item').filter({ hasText: 'Unassigned' }).last()
   await details.getByRole('button').first().click()
   await expect(details.getByText('Fictional browser integration test')).toBeVisible()
+})
+
+test('real browser worker completes their own shift', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Try as a worker' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Aino Laine')
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await page.getByRole('button', { name: 'Schedule', exact: true }).first().click()
+  const own = page.locator('.schedule-item').filter({ hasText: 'Aino Laine' }).first()
+  await own.getByRole('button').first().click()
+  await own.getByRole('checkbox').first().click()
+  await expect(own.getByRole('checkbox').first()).toBeChecked()
+  await own.getByRole('button', { name: 'Clock in' }).click()
+  await own.getByRole('button', { name: 'Finish shift' }).click()
+  await expect(own).toContainText('Completed')
+  const other = page.locator('.schedule-item').filter({ hasText: 'Elias Korhonen' }).first()
+  await other.getByRole('button').first().click()
+  await expect(other.getByRole('checkbox').first()).toBeDisabled()
+  await expect(other.getByRole('button', { name: 'Clock in' })).toHaveCount(0)
 })

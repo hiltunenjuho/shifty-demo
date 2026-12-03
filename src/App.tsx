@@ -49,16 +49,16 @@ const words = {
     repeat: 'Repeat weekly', weeks: 'Number of weeks', save: 'Save shift', cancel: 'Cancel',
     editShift: 'Edit shift', saveChanges: 'Save changes', shiftUpdated: 'Shift updated.', cancelShift: 'Cancel shift', confirmCancel: 'Cancel this shift?', shiftCancelled: 'Shift cancelled.',
     siteAdded: 'Site added.',
-    teamTitle: 'The people behind the shine', addWorker: 'Add team member', addSite: 'Add site', availability: 'Availability',
+    teamTitle: 'Team and sites', addWorker: 'Add team member', addSite: 'Add site', availability: 'Availability',
     siteName: 'Site name', address: 'Address', requiredSkills: 'Required skills', siteChecklist: 'Visit checklist', siteNotes: 'Visit notes',
     sites: 'Sites', skills: 'Skills', upcomingCount: 'upcoming shifts', addName: 'Name',
     saveWorker: 'Add person', scheduleTitle: 'A clear view of what’s next', weekOf: 'Week of',
     noCover: 'No cover needed', reportAbsence: 'Find cover', chooseReplacement: 'Choose a replacement',
     markUnavailable: 'Mark unavailable', available: 'Available', unavailable: 'Unavailable',
     clockIn: 'Clock in', clockOut: 'Finish shift', checklist: 'Visit checklist', noCandidates: 'No suitable replacement found. Check skills and availability.',
-    analyticsTitle: 'Small details. Better days.', planned: 'Hours planned', actual: 'Hours completed',
+    analyticsTitle: 'Workload summary', planned: 'Hours planned', actual: 'Hours completed',
     progress: 'Team workload', recentActivity: 'Recent activity', notifications: 'Notifications',
-    markRead: 'Mark as read', noNotifications: 'You’re all caught up.', chatTitle: 'A helpful hand with the plan.',
+    markRead: 'Mark as read', noNotifications: 'You’re all caught up.', chatTitle: 'Planning assistant',
     chatSub: 'Ask for a schedule suggestion. Shifty checks skills and conflicts before you apply anything.',
     askAi: 'Ask Shifty to suggest a balanced plan…', send: 'Send', applying: 'Apply suggestion',
     aiIntro: 'Try “Suggest cover for tomorrow morning” or “Plan next week fairly.”',
@@ -95,16 +95,16 @@ const words = {
     repeat: 'Toista viikoittain', weeks: 'Viikkojen määrä', save: 'Tallenna vuoro', cancel: 'Peruuta',
     editShift: 'Muokkaa vuoroa', saveChanges: 'Tallenna muutokset', shiftUpdated: 'Vuoro päivitetty.', cancelShift: 'Peru vuoro', confirmCancel: 'Perutaanko tämä vuoro?', shiftCancelled: 'Vuoro peruttu.',
     siteAdded: 'Kohde lisätty.',
-    teamTitle: 'Kiillon takana on ihmisiä', addWorker: 'Lisää tiimin jäsen', addSite: 'Lisää kohde', availability: 'Saatavuus',
+    teamTitle: 'Tiimi ja kohteet', addWorker: 'Lisää tiimin jäsen', addSite: 'Lisää kohde', availability: 'Saatavuus',
     siteName: 'Kohteen nimi', address: 'Osoite', requiredSkills: 'Vaadittu osaaminen', siteChecklist: 'Kohteen tehtävälista', siteNotes: 'Kohteen lisätiedot',
     sites: 'Kohteet', skills: 'Osaaminen', upcomingCount: 'tulevaa vuoroa', addName: 'Nimi',
     saveWorker: 'Lisää henkilö', scheduleTitle: 'Selkeä näkymä tulevaan', weekOf: 'Viikko alkaen',
     noCover: 'Sijaista ei tarvita', reportAbsence: 'Etsi sijainen', chooseReplacement: 'Valitse sijainen',
     markUnavailable: 'Merkitse poissaolevaksi', available: 'Saatavilla', unavailable: 'Poissa',
     clockIn: 'Aloita vuoro', clockOut: 'Päätä vuoro', checklist: 'Kohteen tarkistuslista', noCandidates: 'Sopivaa sijaista ei löytynyt. Tarkista osaamiset ja saatavuus.',
-    analyticsTitle: 'Pienet yksityiskohdat. Paremmat päivät.', planned: 'Suunnitellut tunnit', actual: 'Toteutuneet tunnit',
+    analyticsTitle: 'Työkuorman yhteenveto', planned: 'Suunnitellut tunnit', actual: 'Toteutuneet tunnit',
     progress: 'Tiimin työkuorma', recentActivity: 'Viimeisimmät tapahtumat', notifications: 'Ilmoitukset',
-    markRead: 'Merkitse luetuksi', noNotifications: 'Kaikki ajan tasalla.', chatTitle: 'Apu suunnitteluun.',
+    markRead: 'Merkitse luetuksi', noNotifications: 'Kaikki ajan tasalla.', chatTitle: 'Apu suunnitteluun',
     chatSub: 'Pyydä työvuoroihin ehdotus. Shifty tarkistaa osaamiset ja päällekkäisyydet ennen hyväksyntää.',
     askAi: 'Pyydä Shiftyä ehdottamaan tasapainoista vuorojakoa…', send: 'Lähetä', applying: 'Hyväksy ehdotus',
     aiIntro: 'Kokeile: ”Ehdota sijaista huomisaamulle” tai ”Suunnittele ensi viikolle tasainen jako.”',
@@ -129,8 +129,44 @@ const words = {
   },
 } as const
 
+function tutorialSteps(manager: boolean, language: Language, isDemo: boolean): Array<{ tab: Tab; title: string; text: string }> {
+  if (language === 'fi')
+    return manager ? [
+      { tab: 'overview', title: 'Päivän tilanne', text: isDemo ? 'Näet tulevat vuorot ja sijaista tarvitsevat vuorot. Demotilanne-painikkeella voit arpoa harjoiteltavan tilanteen.' : 'Näet tulevat vuorot ja sijaista tarvitsevat vuorot.' },
+      { tab: 'schedule', title: 'Työvuorot ja poissaolot', text: 'Luo tai muokkaa vuoroja. Kun vuoro tarvitsee sijaisen, valitse Etsi sijainen ja vahvista sopiva työntekijä.' },
+      { tab: 'team', title: 'Tiimi ja kohteet', text: 'Tarkastele osaamista, kohteiden tehtävälistoja ja saatavuutta. Osaaminen ja päällekkäisyydet tarkistetaan vuoroja suunniteltaessa.' },
+      { tab: 'assistant', title: 'AI-suunnittelija', text: 'Pyydä suunnitteluehdotus kuvitteellisilla tiedoilla. Tarkista ehdotus ja hyväksy se erikseen ennen tallennusta.' },
+    ] : [
+      { tab: 'overview', title: 'Oma työpäivä', text: isDemo ? 'Tässä demossa toimit Aino Laineena. Näet tulevat vuorot ja voit aloittaa oman vuorosi.' : 'Näet tulevat vuorot ja voit aloittaa oman vuorosi.' },
+      { tab: 'schedule', title: 'Työvuorot ja tehtävät', text: 'Avaa oma vuorosi, merkitse kohteen tehtäviä ja päätä vuoro sen valmistuttua. Muiden vuoroja et voi muokata.' },
+      { tab: 'team', title: 'Tiimi ja kohteet', text: 'Näet kuvitteellisen tiimin osaamisen sekä kohteiden tiedot.' },
+    ]
+  return manager ? [
+    { tab: 'overview', title: 'Today', text: isDemo ? 'See upcoming shifts and shifts needing cover. Use the demo scenario button to draw a situation to practise.' : 'See upcoming shifts and shifts needing cover.' },
+    { tab: 'schedule', title: 'Shifts and absences', text: 'Create or edit shifts. When a shift needs cover, select Find cover and confirm a suitable replacement.' },
+    { tab: 'team', title: 'Team and sites', text: 'Review skills, site checklists and availability. Skills and conflicts are checked when planning shifts.' },
+    { tab: 'assistant', title: 'AI planner', text: 'Request a plan using fictional data. Review and approve suggestions separately before saving.' },
+  ] : [
+    { tab: 'overview', title: 'Your workday', text: isDemo ? 'In this demo you are Aino Laine. See upcoming shifts and start your own shift.' : 'See upcoming shifts and start your own shift.' },
+    { tab: 'schedule', title: 'Shifts and tasks', text: 'Open your own shift, check off site tasks and finish the shift when done. You cannot edit other people’s shifts.' },
+    { tab: 'team', title: 'Team and sites', text: 'Review the fictional team’s skills and site information.' },
+  ]
+}
+
 function initialLanguage(): Language {
   return navigator.language.toLowerCase().startsWith('fi') ? 'fi' : 'en'
+}
+
+function displaySkill(skill: string, language: Language) {
+  const finnish: Record<string, string> = {
+    'Office care': 'Toimistosiivous',
+    'Home care': 'Kotisiivous',
+    'Floor care': 'Lattianhoito',
+    'Window care': 'Ikkunanpesu',
+    'Eco products': 'Ekologiset tuotteet',
+    'Key holder': 'Avainvastuu',
+  }
+  return language === 'fi' ? (finnish[skill] ?? skill) : skill
 }
 
 function initialTheme(): 'light' | 'dark' {
@@ -262,6 +298,8 @@ function App() {
   const [editingShift, setEditingShift] = useState<Shift | null>(null)
   const [aiMessages, setAiMessages] = useState<Array<{ role: 'assistant' | 'user'; text: string }>>([])
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  const [tutorialStep, setTutorialStep] = useState<number | null>(null)
+  const [scenario, setScenario] = useState<{ kind: 'absence'; shiftId: string } | { kind: 'new-shift' } | { kind: 'unavailable' } | null>(null)
   const languageRef = useRef(language)
   const syncInProgress = useRef(false)
   const authRef = useRef(auth)
@@ -344,6 +382,13 @@ function App() {
     if (auth)
       void refresh(auth.token, auth.username)
   }, [auth, refresh])
+
+  useEffect(() => {
+    if (auth && !sessionStorage.getItem(`shifty-tutorial:${auth.role}`)) {
+      setTab('overview')
+      setTutorialStep(0)
+    }
+  }, [auth])
 
   useEffect(() => {
     if (!auth || !isOnline || syncInProgress.current)
@@ -469,6 +514,10 @@ function App() {
     setPendingCover(null)
     setAiMessages([])
     setSuggestions([])
+    setTutorialStep(null)
+    setScenario(null)
+    setModal(null)
+    setEditingShift(null)
     setError('')
     setNotice('')
     setLoading(false)
@@ -731,6 +780,29 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  function finishTutorial() {
+    if (auth)
+      sessionStorage.setItem(`shifty-tutorial:${auth.role}`, 'done')
+    setTutorialStep(null)
+  }
+
+  function drawScenario() {
+    const choices: Array<'absence' | 'new-shift'> = ['absence', 'new-shift']
+    const selected = choices[Math.floor(Math.random() * choices.length)]
+    if (selected === 'new-shift') {
+      setScenario({ kind: 'new-shift' })
+      return
+    }
+    const eligible = shifts.filter(shift => !shift.pending && shift.status === 'planned' && shift.workerId && new Date(shift.startsAt).getTime() > Date.now())
+    const shift = eligible[Math.floor(Math.random() * eligible.length)]
+    setScenario(shift ? { kind: 'absence', shiftId: shift.id } : { kind: 'unavailable' })
+  }
+
+  const scenarioShift = scenario?.kind === 'absence' ? shifts.find(shift => shift.id === scenario.shiftId) : undefined
+  const scenarioShiftEligible = scenarioShift && scenarioShift.status === 'planned' &&
+    !!scenarioShift.workerId && new Date(scenarioShift.startsAt).getTime() > Date.now()
+  const tutorial = tutorialSteps(manager, language, auth?.isDemo ?? false)
+
   const tabs: Array<{ id: Tab; label: string; icon: typeof CalendarDays }> = [
     { id: 'overview', label: t('overview'), icon: Activity },
     { id: 'schedule', label: t('schedule'), icon: CalendarDays },
@@ -746,13 +818,13 @@ function App() {
           <span className="brand-mark"><span>S</span><i /></span>
           <span>shifty<span className="brand-period">.</span></span>
         </a>
-        <nav className="top-tabs" aria-label={language === 'fi' ? 'Päänavigaatio' : 'Main navigation'}>
+        {auth && <nav className="top-tabs" aria-label={language === 'fi' ? 'Päänavigaatio' : 'Main navigation'}>
           {tabs.map(item => (
             <button key={item.id} className={`top-tab ${tab === item.id ? 'active' : ''}`} onClick={() => selectTab(item.id)}>
               {item.label}
             </button>
           ))}
-        </nav>
+        </nav>}
         <div className="top-actions">
           <button className="icon-switch language-switch" onClick={() => setLanguage(language === 'en' ? 'fi' : 'en')} aria-label={language === 'fi' ? 'Switch language to English' : 'Vaihda kieleksi suomi'}>
             <Languages size={16} /><span>{language === 'en' ? 'EN' : 'FI'}</span>
@@ -760,7 +832,7 @@ function App() {
           <button className="icon-switch theme-switch" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}>
             {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
           </button>
-          <div className="menu-anchor">
+          {auth && <div className="menu-anchor">
             <button className={`menu-toggle ${menuOpen ? 'selected' : ''}`} onClick={() => setMenuOpen(open => !open)} aria-label={t('menu')} aria-expanded={menuOpen}>
               {menuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
@@ -768,7 +840,7 @@ function App() {
               <div className="dropdown-heading">{t('menu')}</div>
               {tabs.map(item => <button key={item.id} onClick={() => selectTab(item.id)}><item.icon size={16} />{item.label}</button>)}
               <div className="menu-separator" />
-              <button onClick={() => selectTab('assistant')}><Sparkles size={16} />{t('assistant')}</button>
+              {manager && <button onClick={() => selectTab('assistant')}><Sparkles size={16} />{t('assistant')}</button>}
               <button onClick={() => selectTab('inbox')}><Bell size={16} />{t('notifications')} {unreadCount > 0 && <span className="menu-count">{unreadCount}</span>}</button>
               <button onClick={() => selectTab('activity')}><Activity size={16} />{t('activity')}</button>
               <button onClick={() => { setModal('about'); setMenuOpen(false) }}><CircleHelp size={16} />{t('info')}</button>
@@ -778,11 +850,12 @@ function App() {
               {projectLinks.map(link => <a key={link.label} href={link.href} target="_blank" rel="noreferrer"><ExternalLink size={15} />{link.label}</a>)}
               {auth && <>
                 <div className="menu-separator" />
+                <button onClick={() => { setTab('overview'); setTutorialStep(0); setMenuOpen(false) }}><CircleHelp size={16} />{language === 'fi' ? 'Avaa opastus' : 'Open tutorial'}</button>
                 {manager && (auth.isDemo || auth.username === 'demo') && <button onClick={() => { setModal('reset'); setMenuOpen(false) }}><RotateCcw size={16} />{t('resetDemo')}</button>}
                 <button onClick={signOut}><DoorOpen size={16} />{t('signout')}</button>
               </>}
             </div>}
-          </div>
+          </div>}
         </div>
       </header>
 
@@ -810,7 +883,7 @@ function App() {
             <div className="auth-card">
               <div className="auth-card-top">
                 <div className="auth-icon"><LockKeyhole size={20} /></div>
-                <div><p className="eyebrow small">{language === 'fi' ? 'TERVETULOA' : 'WELCOME IN'}</p><h2>{authMode === 'login' ? t('welcomeBack') : t('createYourTeam')}</h2></div>
+                <div><h2>{authMode === 'login' ? t('signin') : t('createYourTeam')}</h2></div>
               </div>
               <div className="auth-mode-tabs">
                 <button className={authMode === 'login' ? 'active' : ''} onClick={() => { setAuthMode('login'); setError('') }}>{t('signin')}</button>
@@ -830,8 +903,16 @@ function App() {
                 </button>
               </form>
               {authMode === 'login' && <div className="demo-access">
-                <div className="demo-access-copy"><span className="demo-star"><Sparkles size={14} /></span><div><strong>{t('demo')}</strong><small>{language === 'fi' ? 'Oma tilapäinen työtila · istunto 8 h' : 'Your own temporary workspace · 8-hour session'}</small></div></div>
-                <button aria-label={t('demo')} onClick={() => void loginDemo()} className="demo-arrow"><ArrowRight size={17} /></button>
+                <div className="demo-access-copy"><span className="demo-star"><Sparkles size={14} /></span><div>
+                  <strong>{t('demo')}</strong>
+                  <small>{language === 'fi' ? 'Esihenkilö: demo / ShiftyDemo2026!' : 'Manager: demo / ShiftyDemo2026!'}</small>
+                  <small>{language === 'fi' ? 'Työntekijä: demo-worker / ShiftyDemo2026!' : 'Worker: demo-worker / ShiftyDemo2026!'}</small>
+                  <small>{language === 'fi' ? 'Molemmat avaavat oman tilapäisen työtilan; muutokset eivät siirry roolien välillä.' : 'Each login opens a separate temporary workspace; changes do not transfer between roles.'}</small>
+                  <div className="demo-role-actions">
+                    <button className="outline-button" disabled={authLoading} onClick={() => void loginDemo('demo')}>{language === 'fi' ? 'Kokeile demoa esihenkilönä' : 'Try the demo as manager'}</button>
+                    <button className="outline-button" disabled={authLoading} onClick={() => void loginDemo('demo-worker')}>{language === 'fi' ? 'Kokeile työntekijänä' : 'Try as a worker'}</button>
+                  </div>
+                </div></div>
               </div>}
               <p className="auth-footnote"><ShieldCheck size={14} />{language === 'fi' ? 'Ei sähköpostia. Ei oikeita yritysjärjestelmiä. Vain kuvitteellista demodataa.' : 'No email. No real business systems. Fictional demo data only.'}</p>
             </div>
@@ -851,6 +932,19 @@ function App() {
             {notice && <div className="success-banner" role="status"><CheckCircle2 size={17} /><span>{notice}</span><button aria-label={t('close')} onClick={() => setNotice('')}><X size={16} /></button></div>}
 
             {loading && <div className="loading-inline"><span className="spinner" />{t('loading')}</div>}
+            {tab === 'overview' && manager && auth.isDemo && <section className="panel scenario-panel">
+              <div><h2>{language === 'fi' ? 'Harjoittele demotilannetta' : 'Practise a demo scenario'}</h2>
+                <p>{language === 'fi' ? 'Arvo tilanne ja ratkaise se työvuorojen avulla. Arpominen ei muuta tietoja.' : 'Draw a situation and resolve it using the schedule. Drawing does not change data.'}</p>
+                {scenario?.kind === 'new-shift' && <p>{language === 'fi' ? 'Asiakas pyytää ylimääräistä siivouskäyntiä. Suunnittele uusi vuoro ja tarkista sopiva työntekijä.' : 'A client requests an extra cleaning visit. Plan a shift and find a suitable worker.'}</p>}
+                {scenario?.kind === 'absence' && scenarioShift && scenarioShiftEligible && <p>{language === 'fi' ? `${scenarioShift.workerName} on ilmoittanut poissaolosta: ${scenarioShift.siteName}, ${formatDay(scenarioShift.startsAt, language)} ${formatTime(scenarioShift.startsAt)}. Etsi vuorolle sijainen.` : `${scenarioShift.workerName} is absent: ${scenarioShift.siteName}, ${formatDay(scenarioShift.startsAt, language)} ${formatTime(scenarioShift.startsAt)}. Find cover for the shift.`}</p>}
+                {(scenario?.kind === 'unavailable' || (scenario?.kind === 'absence' && !scenarioShiftEligible)) && <p>{language === 'fi' ? 'Sopivaa suunniteltua vuoroa ei ole enää saatavilla. Arvo uusi tilanne.' : 'A suitable planned shift is no longer available. Draw another scenario.'}</p>}
+              </div>
+              <div className="button-row">
+                <button className="outline-button" disabled={loading} onClick={drawScenario}>{language === 'fi' ? 'Arvo demotilanne' : 'Draw a scenario'}</button>
+                {scenario?.kind === 'new-shift' && <button className="primary-button" onClick={() => { setEditingShift(null); setModal('shift') }}>{t('createShift')}</button>}
+                {scenario?.kind === 'absence' && scenarioShift && scenarioShiftEligible && <button className="primary-button" onClick={() => void reportAbsence(scenarioShift)}>{t('reportAbsence')}</button>}
+              </div>
+            </section>}
             {tab === 'overview' && <Overview
               summary={summary} upcoming={upcoming.filter(shift => shift.status !== 'completed' && (shift.status === 'in-progress' || new Date(shift.startsAt).getTime() >= Date.now()))} workers={workers} availability={availability} language={language} t={t}
               onSchedule={() => selectTab('schedule')} onShift={() => { setEditingShift(null); setModal('shift') }}
@@ -901,14 +995,29 @@ function App() {
         {modal === 'invite' && <InviteContent code={sessionStorage.getItem('shifty-invite-code') || ''} t={t} />}
         {modal === 'reset' && <button className="danger-button" onClick={() => void resetDemo()}><RotateCcw size={16} />{t('resetDemo')}</button>}
       </ModalShell>}
+      {auth && tutorialStep !== null && <ModalShell title={language === 'fi' ? 'Shiftyn opastus' : 'Shifty tutorial'} closeLabel={language === 'fi' ? 'Ohita opastus' : 'Skip tutorial'} onClose={finishTutorial}>
+        <div className="tutorial-content">
+          <p>{language === 'fi' ? `Vaihe ${tutorialStep + 1} / ${tutorial.length}` : `Step ${tutorialStep + 1} / ${tutorial.length}`}</p>
+          <h3>{tutorial[tutorialStep].title}</h3>
+          <p>{tutorial[tutorialStep].text}</p>
+          <div className="button-row">
+            <button className="outline-button" onClick={finishTutorial}>{language === 'fi' ? 'Ohita' : 'Skip'}</button>
+            {tutorialStep > 0 && <button className="outline-button" onClick={() => { setTutorialStep(tutorialStep - 1); setTab(tutorial[tutorialStep - 1].tab) }}>{language === 'fi' ? 'Edellinen' : 'Back'}</button>}
+            <button className="primary-button" onClick={() => {
+              if (tutorialStep === tutorial.length - 1) finishTutorial()
+              else { setTutorialStep(tutorialStep + 1); setTab(tutorial[tutorialStep + 1].tab) }
+            }}>{tutorialStep === tutorial.length - 1 ? t('done') : language === 'fi' ? 'Seuraava' : 'Next'}</button>
+          </div>
+        </div>
+      </ModalShell>}
     </div>
   )
 
-  async function loginDemo() {
+  async function loginDemo(username: 'demo' | 'demo-worker') {
     setAuthLoading(true)
     setError('')
     try {
-      const result = await api.login('demo', 'ShiftyDemo2026!')
+      const result = await api.login(username, 'ShiftyDemo2026!')
       sessionStorage.setItem('shifty-session', JSON.stringify(result))
       setAuth(result)
       setTab('overview')
@@ -961,8 +1070,8 @@ function Overview({
     <section className="hero-panel">
       <div className="hero-copy">
         <div className="hero-label"><span className="live-pulse" />{t('upNext')}</div>
-        <h2>{language === 'fi' ? 'Hyvä suunnitelma tekee tilaa hyvälle työlle.' : 'A good plan makes room for good work.'}</h2>
-        <p>{language === 'fi' ? 'Pidä tiimi mukana, kohteet kunnossa ja päivän yllätykset hallinnassa.' : 'Keep your people in sync, every site taken care of, and the little surprises manageable.'}</p>
+        <h2>{language === 'fi' ? 'Työvuorot ja päivän muutokset' : 'Shifts and daily changes'}</h2>
+        <p>{language === 'fi' ? 'Tarkastele vuoroja ja ratkaise poissaolot samassa näkymässä.' : 'Review shifts and resolve absences in one place.'}</p>
         <button className="hero-button" onClick={onSchedule}>{t('seeSchedule')}<ArrowRight size={16} /></button>
       </div>
       <div className="hero-illustration" aria-hidden="true">
@@ -998,12 +1107,11 @@ function Overview({
             const isAway = availability.some(item => item.workerId === worker.id && !item.isAvailable &&
               new Date(item.startsAt).getTime() <= Date.now() && new Date(item.endsAt).getTime() > Date.now())
             return <div className="team-mini" key={worker.id}>
-            <Avatar name={worker.name} index={index} /><div className="mini-person"><b>{worker.name}</b><small>{worker.skills[0] || (language === 'fi' ? 'Tiimin jäsen' : 'Team member')}</small></div>
+            <Avatar name={worker.name} index={index} /><div className="mini-person"><b>{worker.name}</b><small>{worker.skills[0] ? displaySkill(worker.skills[0], language) : t('worker')}</small></div>
             <span className={`presence-dot ${isAway ? 'away' : ''}`} />
           </div>
           })}
         </div>
-        <div className="side-note"><span className="note-glyph"><Leaf size={15} /></span><p>{language === 'fi' ? 'Hyvä vuorosuunnittelu alkaa siitä, että tiimillä on tilaa onnistua.' : 'Thoughtful scheduling gives your team room to do their best work.'}</p></div>
       </aside>
     </div>
   </div>
@@ -1065,7 +1173,7 @@ function Schedule({ shifts, language, t, onShift, onAbsence, onClock, onChecklis
         {pendingCover.candidates.length ? <div className="candidate-list">
           {pendingCover.candidates.map(candidate => <button key={candidate.id} className="candidate" onClick={() => onCover(candidate.id)}>
             <span className="candidate-avatar">{candidate.name.split(' ').map(part => part[0]).slice(0, 2).join('')}</span>
-            <span><b>{candidate.name}</b><small>{candidate.skills.slice(0, 2).join(' · ')}</small></span><ArrowRight size={16} />
+            <span><b>{candidate.name}</b><small>{candidate.skills.slice(0, 2).map(skill => displaySkill(skill, language)).join(' · ')}</small></span><ArrowRight size={16} />
           </button>)}
         </div> : <p className="empty-candidates">{t('noCandidates')}</p>}
       </div>}
@@ -1095,7 +1203,7 @@ function Schedule({ shifts, language, t, onShift, onAbsence, onClock, onChecklis
                 <button className="outline-button" onClick={() => onEdit(shift)}><Pencil size={14} />{t('editShift')}</button>
                 <button className="outline-button warn-action" onClick={() => void onCancelShift(shift)}>{t('cancelShift')}</button>
               </>}
-              {shift.workerId && workers.find(item => item.id === shift.workerId)?.skills.length ? <span className="detail-skill">{workers.find(item => item.id === shift.workerId)?.skills[0]}</span> : null}
+              {shift.workerId && workers.find(item => item.id === shift.workerId)?.skills.length ? <span className="detail-skill">{displaySkill(workers.find(item => item.id === shift.workerId)!.skills[0], language)}</span> : null}
             </div>
           </div>}
         </div>)}
@@ -1103,7 +1211,7 @@ function Schedule({ shifts, language, t, onShift, onAbsence, onClock, onChecklis
     </section>
     <aside className="panel schedule-side">
       <p className="eyebrow small">{language === 'fi' ? 'SUUNNITTELUN TUKENA' : 'A LITTLE EXTRA CLARITY'}</p>
-      <h3>{language === 'fi' ? 'Hyvä vuoro alkaa sopivasta parista.' : 'The right person makes the right shift.'}</h3>
+      <h3>{language === 'fi' ? 'Vuorojen tarkistukset' : 'Schedule checks'}</h3>
       <p>{language === 'fi' ? 'Shifty tarkistaa osaamisen, saatavuuden ja päällekkäiset vuorot ennen tallennusta.' : 'Shifty checks skills, availability and overlapping shifts before a plan is saved.'}</p>
       <div className="side-rule"><span /><span /><span /></div>
       <div className="mini-legend"><span><i className="legend-dot planned-dot" />{language === 'fi' ? 'Suunniteltu' : 'Planned'}</span><span><i className="legend-dot needs-dot" />{language === 'fi' ? 'Sijainen' : 'Needs cover'}</span></div>
@@ -1118,7 +1226,7 @@ function Team({ workers, sites, availability, language, t, manager, isDemo, onAd
   onAvailability: () => void; onInvite: () => void
 }) {
   return <div className="team-layout">
-    <div className="team-toolbar"><div><p className="eyebrow small">{t('teamMembers')} · {workers.length}</p><h2>{language === 'fi' ? 'Jokaisen panos näkyy.' : 'Every good day is a team effort.'}</h2></div>
+    <div className="team-toolbar"><div><p className="eyebrow small">{t('teamMembers')} · {workers.length}</p><h2>{language === 'fi' ? 'Tiimin osaaminen' : 'Team skills'}</h2></div>
       {manager && <div className="button-row"><button className="outline-button" onClick={onAvailability}><CalendarDays size={15} />{t('availability')}</button>{!isDemo && <button className="outline-button" onClick={onInvite}><Plus size={15} />{t('inviteMember')}</button>}<button className="primary-button" onClick={onAdd}><Plus size={16} />{t('addWorker')}</button></div>}
     </div>
     <div className="workers-grid">
@@ -1126,20 +1234,20 @@ function Team({ workers, sites, availability, language, t, manager, isDemo, onAd
         const away = availability.some(item => item.workerId === worker.id && !item.isAvailable && new Date(item.startsAt).getTime() < Date.now() + 86400000 && new Date(item.endsAt).getTime() > Date.now())
         return <article className="worker-card" key={worker.id}>
           <div className="worker-card-top"><Avatar name={worker.name} index={index} large /><span className={`availability-state ${away ? 'is-away' : ''}`}><i />{away ? t('unavailable') : t('available')}</span></div>
-          <h3>{worker.name}</h3><p className="worker-subtitle">{worker.skills[0] || t('worker')}</p>
-          <div className="skill-list">{worker.skills.map(skill => <span className="skill-chip" key={skill}>{skill}</span>)}</div>
+          <h3>{worker.name}</h3><p className="worker-subtitle">{t('worker')}</p>
+          <div className="skill-list">{worker.skills.map(skill => <span className="skill-chip" key={skill}>{displaySkill(skill, language)}</span>)}</div>
           <div className="worker-card-foot"><span><CalendarDays size={14} />{worker.upcomingCount} {t('upcomingCount')}</span><span className="worker-next">{worker.nextShift ? formatDay(worker.nextShift, language, { weekday: 'short', day: 'numeric' }) : '—'}</span></div>
         </article>
       })}
     </div>
     <section className="panel sites-panel">
-      <div className="panel-head"><div><p className="eyebrow small">{t('sites')}</p><h2>{language === 'fi' ? 'Kohteet, rutiinit ja pienet tärkeät asiat.' : 'Every site has its own rhythm.'}</h2></div>
+      <div className="panel-head"><div><p className="eyebrow small">{t('sites')}</p><h2>{language === 'fi' ? 'Kohteet ja tehtävät' : 'Sites and tasks'}</h2></div>
         <div className="button-row"><span className="small-count">{sites.length} {language === 'fi' ? 'kohdetta' : 'sites'}</span>{manager && <button className="outline-button" onClick={onAddSite}><Plus size={15} />{t('addSite')}</button>}</div>
       </div>
       <div className="sites-grid">
         {sites.map((site, index) => <article className="site-card" key={site.id}>
           <div className={`site-art site-art-${index % 3}`}><span>{String(index + 1).padStart(2, '0')}</span><div className="site-art-lines"><i /><i /><i /></div></div>
-          <div className="site-copy"><h3>{site.name}</h3><p>{site.address}</p><div className="site-meta"><span><ListChecks size={14} />{site.checklist.length} {language === 'fi' ? 'tehtävää' : 'tasks'}</span><span>{site.requiredSkills[0]}</span></div></div>
+          <div className="site-copy"><h3>{site.name}</h3><p>{site.address}</p><div className="site-meta"><span><ListChecks size={14} />{site.checklist.length} {language === 'fi' ? 'tehtävää' : 'tasks'}</span><span>{site.requiredSkills[0] && displaySkill(site.requiredSkills[0], language)}</span></div></div>
           {site.visitNotes && <div className="site-note"><Info size={14} />{site.visitNotes}</div>}
         </article>)}
       </div>
@@ -1281,8 +1389,8 @@ function ShiftForm({ shift, sites, workers, language, t, onSubmit, onCancel }: {
     }, repeat ? Number(form.get('weeks')) : 1, shift?.id)
   }
   return <form className="modal-form" onSubmit={submit}>
-    <label>{t('site')}<select name="siteId" required defaultValue={shift?.siteId || ''}><option value="" disabled>{t('selectSite')}</option>{sites.map(site => <option value={site.id} key={site.id}>{site.name} · {site.requiredSkills.join(', ')}</option>)}</select></label>
-    <label>{t('cleaner')}<select name="workerId" defaultValue={shift?.workerId || ''}><option value="">{t('unassigned')}</option>{workers.map(worker => <option value={worker.id} key={worker.id}>{worker.name} · {worker.skills[0] || t('worker')}</option>)}</select></label>
+    <label>{t('site')}<select name="siteId" required defaultValue={shift?.siteId || ''}><option value="" disabled>{t('selectSite')}</option>{sites.map(site => <option value={site.id} key={site.id}>{site.name} · {site.requiredSkills.map(skill => displaySkill(skill, language)).join(', ')}</option>)}</select></label>
+    <label>{t('cleaner')}<select name="workerId" defaultValue={shift?.workerId || ''}><option value="">{t('unassigned')}</option>{workers.map(worker => <option value={worker.id} key={worker.id}>{worker.name} · {worker.skills[0] ? displaySkill(worker.skills[0], language) : t('worker')}</option>)}</select></label>
     <div className="form-grid"><label>{t('date')}<input type="date" name="date" defaultValue={defaultDate} required /></label><label>{language === 'fi' ? 'Kesto' : 'Hours'}<div className="time-pair"><input type="time" name="start" defaultValue={shift ? localDateTimeValue(shift.startsAt).time : '08:00'} required aria-label={t('start')} /><span>—</span><input type="time" name="end" defaultValue={shift ? localDateTimeValue(shift.endsAt).time : '10:00'} required aria-label={t('end')} /></div></label></div>
     <label>{t('note')}<input name="note" maxLength={180} defaultValue={shift?.note || ''} placeholder={language === 'fi' ? 'Esim. avain noudetaan toimistolta' : 'e.g. Pick up keys at the office'} /></label>
     {timeError && <p className="form-error" role="alert">{timeError}</p>}
@@ -1298,7 +1406,7 @@ function WorkerForm({ language, t, onSubmit, onCancel }: {
   const options = ['Office care', 'Home care', 'Floor care', 'Window care', 'Eco products', 'Key holder']
   return <form className="modal-form" onSubmit={onSubmit}>
     <label>{t('addName')}<input name="name" required maxLength={80} data-autofocus placeholder={language === 'fi' ? 'Esimerkkihenkilö' : 'Fictional team member'} /></label>
-    <fieldset className="skills-field"><legend>{t('skills')}</legend><div className="skill-options">{options.map((skill, index) => <label key={skill}><input name="skill" type="checkbox" value={skill} defaultChecked={index < 2} /><span>{language === 'fi' ? ['Toimistosiivous', 'Kotisiivous', 'Lattianhoito', 'Ikkunanpesu', 'Ekologiset aineet', 'Avaimet'][index] : skill}</span></label>)}</div></fieldset>
+    <fieldset className="skills-field"><legend>{t('skills')}</legend><div className="skill-options">{options.map((skill, index) => <label key={skill}><input name="skill" type="checkbox" value={skill} defaultChecked={index < 2} /><span>{displaySkill(skill, language)}</span></label>)}</div></fieldset>
     <p className="field-note"><ShieldCheck size={14} />{language === 'fi' ? 'Käytä vain kuvitteellisia nimiä ja tietoja.' : 'Use fictional names and details only.'}</p>
     <div className="modal-actions"><button type="button" className="outline-button" onClick={onCancel}>{t('cancel')}</button><button type="submit" className="primary-button"><Plus size={16} />{t('saveWorker')}</button></div>
   </form>
@@ -1309,11 +1417,10 @@ function SiteForm({ language, t, onSubmit, onCancel }: {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void; onCancel: () => void
 }) {
   const skills = ['Office care', 'Home care', 'Floor care', 'Window care', 'Eco products', 'Key holder']
-  const finnishSkills = ['Toimistosiivous', 'Kotisiivous', 'Lattianhoito', 'Ikkunanpesu', 'Ekologiset aineet', 'Avaimet']
   return <form className="modal-form" onSubmit={onSubmit}>
     <label>{t('siteName')}<input name="name" required maxLength={100} data-autofocus placeholder={language === 'fi' ? 'Esim. Satamatalo' : 'e.g. Harbour House'} /></label>
     <label>{t('address')}<input name="address" required maxLength={180} placeholder={language === 'fi' ? 'Kuvitteellinen osoite' : 'Fictional address'} /></label>
-    <fieldset className="skills-field"><legend>{t('requiredSkills')}</legend><div className="skill-options">{skills.map((skill, index) => <label key={skill}><input name="requiredSkill" type="checkbox" value={skill} defaultChecked={index === 0} /><span>{language === 'fi' ? finnishSkills[index] : skill}</span></label>)}</div></fieldset>
+    <fieldset className="skills-field"><legend>{t('requiredSkills')}</legend><div className="skill-options">{skills.map((skill, index) => <label key={skill}><input name="requiredSkill" type="checkbox" value={skill} defaultChecked={index === 0} /><span>{displaySkill(skill, language)}</span></label>)}</div></fieldset>
     <label>{t('siteChecklist')}<textarea name="checklist" rows={4} maxLength={1200} placeholder={language === 'fi' ? 'Aula ja lasipinnat\nNeuvotteluhuoneet' : 'Reception & glass\nMeeting rooms'} /></label>
     <label>{t('siteNotes')}<textarea name="visitNotes" rows={2} maxLength={500} placeholder={language === 'fi' ? 'Esim. käytä henkilökunnan sisäänkäyntiä' : 'e.g. Use the staff entrance'} /></label>
     <p className="field-note"><ShieldCheck size={14} />{language === 'fi' ? 'Lisää vain kuvitteellisia kohteita.' : 'Add fictional sites only.'}</p>
