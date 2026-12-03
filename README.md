@@ -56,6 +56,8 @@ Tarvitset Node.js:n (CI käyttää versiota 22), npm:n ja .NET 10 SDK:n. Komenno
 
 Paikallinen Development-API käyttää oletuksena muistissa olevaa tietokantaa; tiedot katoavat API:n uudelleenkäynnistyksessä. Se ei tarvitse tietokantaa eikä salaisuuksia ydintoimintoihin. AI vaatii kuitenkin `GROQ_API_KEY`-ympäristömuuttujan API-prosessille ja toimivan palveluntarjoajayhteyden. Käytä vain kuvitteellisia tietoja. Tuotantoon tarvitaan PostgreSQL ja erillinen JWT-salaisuus; katso [ROADMAP](ROADMAP.md).
 
+Neon CLI:n `neon deploy` voi tallentaa yhteysasetukset Gitin ulkopuolelle `.env.local`-tiedostoon. ASP.NET Core -API ei lue tätä tiedostoa automaattisesti: aseta `DATABASE_URL` API-prosessin ympäristömuuttujaksi ennen käynnistystä. Käytä paikalliseen kehitykseen ja testaukseen erillistä tietokantaa tai Neon-haaraa, älä tuotantotietokantaa. Renderissä `DATABASE_URL` asetetaan palvelun Environment-näkymässä; paikallinen `.env.local` ei siirry sinne automaattisesti. Yhteysmerkkijono on salaisuus.
+
 ## Toteutus
 
 - **Käyttöliittymä:** React, TypeScript ja Vite; suomi ja englanti sekä asennettava PWA.

@@ -10,3 +10,4 @@ api/**/obj/
 !.env.example
 *.user
 *.suo
+.neon
