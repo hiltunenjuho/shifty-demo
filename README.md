@@ -1,8 +1,10 @@
 # Shifty
 
-**Kuvitteellisen siivoustiimin työvuorot ja päivän muutokset yhdessä demossa.**
+**Työnjohdon vuorosuunnittelu, poissaolojen ja sijaisten hallinta sekä työntekijän vuoronäkymä yhdessä demossa.**
 
-Shifty on erästä työhakemusta varten rakennettu selainpohjainen minidemo. Sen tavoitteena on näyttää, miten työnjohto voi suunnitella vuoroja ja ratkaista poissaolon, ja miten työntekijä voi seurata omaa vuoroaan. Kyseessä ei ole tuotantokäyttöön tarkoitettu toiminnanohjausjärjestelmä.
+Shifty on erästä työhakemusta varten rakennettu selainpohjainen minidemo kuvitteellisen siivoustiimin päivittäiseen työvuorojen hallintaan. Esihenkilö voi suunnitella vuoroja sekä ratkaista poissaoloja ja sijaisongelmia, ja työntekijä näkee oman vuoronsa. Kyseessä ei ole tuotantokäyttöön tarkoitettu toiminnanohjausjärjestelmä.
+
+**AI on osa vuorosuunnittelua:** tekoälysuunnittelija käyttää Groq-palvelua, antaa validoitavia vuoroehdotuksia ja käyttää rajattua, pseudonymisoitua suunnittelukontekstia. Ehdotuksia ei tallenneta ilman erillistä hyväksyntää.
 
 > Kaikki tiimit, henkilöt ja tilanteet ovat kuvitteellisia. Älä syötä oikeita henkilötietoja tai luottamuksellisia tietoja. Demoa ei yhdistetä oikeisiin yritysjärjestelmiin.
 
@@ -49,23 +51,6 @@ Esihenkilö voi myös lisätä työntekijöitä ja kohteita, kirjata saatavuutta
 - **AI ja PWA:** validoitavat Groq-ehdotukset sekä asennettava sovelluskuori ja käyttäjäkohtainen offline-vuoroluonnosjono.
 - **Rajaus:** tavoitteena on toimiva kuvitteellinen työnhakudemo, ei tuotantotason siivousyrityksen järjestelmä.
 
-## Repositorion rakenne
-
-| Polku | Vastuu |
-| --- | --- |
-| `src/` | React-käyttöliittymä, API-asiakas ja tyypit; käynnistys tapahtuu `main.tsx`-tiedostosta |
-| `api/Shifty.Api/` | ASP.NET Core -minimal API; `Program.cs` kytkee tietokannan, JWT:n, CORS:n, rajoitukset ja endpoint-moduulit |
-| `api/Dockerfile` | API:n monivaiheinen .NET 10 -julkaisukuva |
-| `e2e/` | Mockatut selain- ja käyttöliittymätestit |
-| `integration/` | API-, selain-, rinnakkaisuus- ja simuloidun AI-palvelun integraatiotestit |
-| `pwa/` | Tuotantobuildin offline- ja asennusresurssien testi |
-| `public/` | PWA-ikonit ja muut suoraan julkaistavat resurssit |
-| `vite.config.ts` | Frontend, build ja PWA:n Workbox-konfiguraatio |
-| `render.yaml` | Renderin frontend- ja API-palvelut sekä niiden ympäristömuuttujien viittaukset |
-| `neon.ts` | Valinnainen Neon-haarojen elinkaari- ja `@neon/config`-asetus |
-
-Arkkitehtuuri ja pääpolut on kuvattu yksityiskohtaisemmin [ARCHITECTURE.md](ARCHITECTURE.md):ssä.
-
 ## Käynnistä paikallisesti
 
 Tarvitset Node.js:n (Render-build käyttää versiota 22), npm:n ja .NET 10 SDK:n. Komennot suoritetaan projektin juuresta PowerShellissä.
@@ -83,16 +68,7 @@ Tarvitset Node.js:n (Render-build käyttää versiota 22), npm:n ja .NET 10 SDK:
 
 Paikallinen Development-API käyttää oletuksena muistissa olevaa tietokantaa; tiedot katoavat API:n uudelleenkäynnistyksessä. Se ei tarvitse tietokantaa eikä salaisuuksia ydintoimintoihin. AI vaatii kuitenkin `GROQ_API_KEY`-ympäristömuuttujan API-prosessille ja toimivan palveluntarjoajayhteyden. Käytä vain kuvitteellisia tietoja. Tuotantoon tarvitaan PostgreSQL ja erillinen JWT-salaisuus; katso [ROADMAP](ROADMAP.md).
 
-Jos kehität PostgreSQL-yhteydellä, kopioi ympäristömuuttujien nimet [api/.env.example](api/.env.example)-tiedostosta ja aseta arvot API-prosessin ympäristöön. ASP.NET Core ei lataa projektin `.env`-tiedostoa automaattisesti. Käytä paikalliseen kehitykseen ja testaukseen erillistä tietokantaa tai Neon-haaraa, älä tuotantotietokantaa. [neon.ts](neon.ts) määrittää valinnaisen `@neon/config`-haarapolitiikan, mutta ei siirrä yhteysmerkkijonoa API-prosessiin. Renderissä salaisuudet asetetaan palvelun Environment-näkymässä; yhteysmerkkijonoa ei pidä lisätä repoositorioon.
-
-## Toteutus
-
-- **Käyttöliittymä:** React, TypeScript ja Vite; suomi ja englanti sekä asennettava PWA.
-- **Palvelin:** ASP.NET Core 10 -minimal API, JWT-tunnistautuminen, roolirajat, pyyntörajat ja työtilakohtainen tietojen rajaus.
-- **Tietokanta:** PostgreSQL tuotannossa; EF Core InMemory paikallisessa kehityksessä ilman tietokantayhteyttä.
-- **AI:** palvelimen kautta käytettävä Groq. Palvelulle lähetetään käyttäjän pyyntö ja rajattu pseudonymisoitu vuorosuunnittelukonteksti; avain ei kuulu selaimeen. Käytä vain kuvitteellisia tietoja.
-- **Offline:** asennettu sovelluskuori ja paikallisesti jonotetut uudet vuoroluonnokset. API-vastauksia ei tallenneta offline-välimuistiin.
-- **Erillisyys:** jokainen demokirjautuminen saa oman väliaikaisen työtilan; rekisteröity työtila voi jakaa tietonsa kutsuttujen työntekijätilien kanssa.
+Jos kehität PostgreSQL-yhteydellä, kopioi ympäristömuuttujien nimet [api/.env.example](api/.env.example)-tiedostosta ja aseta arvot API-prosessin ympäristöön. ASP.NET Core ei lataa projektin `.env`-tiedostoa automaattisesti. Käytä paikalliseen kehitykseen ja testaukseen erillistä tietokantaa tai Neon-haaraa, älä tuotantotietokantaa. [neon.ts](neon.ts) määrittää valinnaisen `@neon/config`-haarapolitiikan, mutta ei siirrä yhteysmerkkijonoa API-prosessiin. Renderissä salaisuudet asetetaan palvelun Environment-näkymässä; yhteysmerkkijonoa ei pidä lisätä repositorioon.
 
 ## Testaus
 
@@ -107,6 +83,32 @@ npm run test:pwa
 Testit käyttävät Playwrightia ja paikallisesti asennettua Chromea. PWA-testi tarvitsee ensin onnistuneen buildin. Integraatiotesti käyttää oletuksena muistitietokantaa ja simuloitua AI-palveluntarjoajaa; PostgreSQL:n rinnakkaisuustesti tarvitsee erillisen testitietokannan `SHIFTY_TEST_DATABASE_URL`-muuttujassa. Älä käytä tuotantotietokantaa testaukseen.
 
 Lint, build, selain-, PWA- ja integraatiotestit sekä PostgreSQL:n rinnakkaisuustesti on ajettu onnistuneesti. Julkaisun Render/Neon-polku, oikea Groq-yhteys ja mobiili- sekä työpöytänäkymät on hyväksytty erikseen. Palveluntarjoajan asetusten, mallin tai käytettävissä olevien selainten muuttuessa hyväksyntä pitää uusia.
+
+## Toteutus
+
+- **Käyttöliittymä:** React, TypeScript ja Vite; suomi ja englanti sekä asennettava PWA.
+- **Palvelin:** ASP.NET Core 10 -minimal API, JWT-tunnistautuminen, roolirajat, pyyntörajat ja työtilakohtainen tietojen rajaus.
+- **Tietokanta:** PostgreSQL tuotannossa; EF Core InMemory paikallisessa kehityksessä ilman tietokantayhteyttä.
+- **AI:** palvelimen kautta käytettävä Groq. Palvelulle lähetetään käyttäjän pyyntö ja rajattu pseudonymisoitu vuorosuunnittelukonteksti; avain ei kuulu selaimeen. Käytä vain kuvitteellisia tietoja.
+- **Offline:** asennettu sovelluskuori ja paikallisesti jonotetut uudet vuoroluonnokset. API-vastauksia ei tallenneta offline-välimuistiin.
+- **Erillisyys:** jokainen demokirjautuminen saa oman väliaikaisen työtilan; rekisteröity työtila voi jakaa tietonsa kutsuttujen työntekijätilien kanssa.
+
+## Repositorion rakenne
+
+| Polku | Vastuu |
+| --- | --- |
+| `src/` | React-käyttöliittymä, API-asiakas ja tyypit; käynnistys tapahtuu `main.tsx`-tiedostosta |
+| `api/Shifty.Api/` | ASP.NET Core -minimal API; `Program.cs` kytkee tietokannan, JWT:n, CORS:n, rajoitukset ja endpoint-moduulit |
+| `api/Dockerfile` | API:n monivaiheinen .NET 10 -julkaisukuva |
+| `e2e/` | Mockatut selain- ja käyttöliittymätestit |
+| `integration/` | API-, selain-, rinnakkaisuus- ja simuloidun AI-palvelun integraatiotestit |
+| `pwa/` | Tuotantobuildin offline- ja asennusresurssien testi |
+| `public/` | PWA-ikonit ja muut suoraan julkaistavat resurssit |
+| `vite.config.ts` | Frontend, build ja PWA:n Workbox-konfiguraatio |
+| `render.yaml` | Renderin frontend- ja API-palvelut sekä niiden ympäristömuuttujien viittaukset |
+| `neon.ts` | Valinnainen Neon-haarojen elinkaari- ja `@neon/config`-asetus |
+
+Arkkitehtuuri ja pääpolut on kuvattu yksityiskohtaisemmin [ARCHITECTURE.md](ARCHITECTURE.md):ssä.
 
 ## Rajaukset ja jatkotoimet
 

@@ -76,6 +76,8 @@ const words = {
     resetDemo: 'Reset demo workspace', confirmReset: 'Reset demo data to its original sample schedule?',
     reset: 'Reset demo', emptyActivity: 'Your team’s updates will show here.',
     error: 'Something needs attention', loading: 'Getting your workspace ready…', done: 'Done',
+    authLoadingTitle: 'Getting Shifty ready',
+    authLoadingText: 'The demo may take a moment while Render wakes the API and PostgreSQL database.',
     welcomeBack: 'Welcome back', createYourTeam: 'Create your own team workspace',
     shiftSaved: 'Shift saved', shiftQueued: 'Draft saved on this device. It will sync when you’re back online.',
     absenceDone: 'Shift marked for cover. Choose an available teammate below.',
@@ -122,6 +124,8 @@ const words = {
     resetDemo: 'Palauta demo', confirmReset: 'Palautetaanko demon esimerkkivuorot alkuperäiseen tilaan?',
     reset: 'Palauta demo', emptyActivity: 'Tiimin tapahtumat näkyvät täällä.',
     error: 'Jokin vaatii huomiota', loading: 'Avataan työtila…', done: 'Valmis',
+    authLoadingTitle: 'Avataan Shiftyä',
+    authLoadingText: 'Demo voi kestää hetken, kun Renderin taustapalvelu ja PostgreSQL-tietokanta käynnistyvät.',
     welcomeBack: 'Tervetuloa takaisin', createYourTeam: 'Luo oma tiimityötila',
     shiftSaved: 'Vuoro tallennettu', shiftQueued: 'Luonnos tallennettu tälle laitteelle. Se synkronoidaan verkkoyhteyden palauduttua.',
     absenceDone: 'Vuoro tarvitsee sijaisen. Valitse alta saatavilla oleva tiimiläinen.',
@@ -285,6 +289,7 @@ function App() {
   const [syncingDrafts, setSyncingDrafts] = useState(false)
   const [syncVersion, setSyncVersion] = useState(0)
   const [authLoading, setAuthLoading] = useState(false)
+  const [showAuthOverlay, setShowAuthOverlay] = useState(false)
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
   const [workers, setWorkers] = useState<Worker[]>([])
   const [sites, setSites] = useState<Site[]>([])
@@ -303,6 +308,7 @@ function App() {
   const languageRef = useRef(language)
   const syncInProgress = useRef(false)
   const authRef = useRef(auth)
+  const authLoadingDialogRef = useRef<HTMLElement>(null)
   languageRef.current = language
   authRef.current = auth
   const t = (key: keyof typeof words.en) => words[language][key]
@@ -315,6 +321,26 @@ function App() {
     localStorage.setItem('shifty-theme', theme)
     localStorage.setItem('shifty-language', language)
   }, [theme, language])
+
+  useEffect(() => {
+    if (!authLoading) {
+      setShowAuthOverlay(false)
+      return
+    }
+    const timer = window.setTimeout(() => setShowAuthOverlay(true), 500)
+    return () => window.clearTimeout(timer)
+  }, [authLoading])
+
+  useEffect(() => {
+    if (!showAuthOverlay)
+      return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    authLoadingDialogRef.current?.focus()
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [showAuthOverlay])
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true)
@@ -373,8 +399,10 @@ function App() {
         setError(queueError instanceof Error ? queueError.message : 'Could not read offline drafts.')
       }
     } finally {
-      if (authRef.current?.token === token)
+      if (authRef.current?.token === token) {
         setLoading(false)
+        setAuthLoading(false)
+      }
     }
   }, [])
 
@@ -473,7 +501,6 @@ function App() {
       setNotice(language === 'fi' ? 'Tervetuloa Shiftyyn.' : 'Welcome to Shifty.')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Sign-in failed.')
-    } finally {
       setAuthLoading(false)
     }
   }
@@ -495,7 +522,6 @@ function App() {
       setTab('overview')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Account creation failed.')
-    } finally {
       setAuthLoading(false)
     }
   }
@@ -1010,6 +1036,25 @@ function App() {
           </div>
         </div>
       </ModalShell>}
+      {showAuthOverlay && <div className="auth-loading-backdrop">
+        <section
+          ref={authLoadingDialogRef}
+          className="auth-loading-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-busy="true"
+          aria-labelledby="auth-loading-title"
+          aria-describedby="auth-loading-description"
+          tabIndex={-1}
+        >
+          <div className="auth-loading-visual" aria-hidden="true">
+            <span className="auth-loading-halo" />
+            <span className="spinner auth-loading-spinner" />
+          </div>
+          <h2 id="auth-loading-title">{t('authLoadingTitle')}</h2>
+          <p id="auth-loading-description">{t('authLoadingText')}</p>
+        </section>
+      </div>}
     </div>
   )
 
@@ -1023,7 +1068,6 @@ function App() {
       setTab('overview')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Demo sign-in failed.')
-    } finally {
       setAuthLoading(false)
     }
   }
