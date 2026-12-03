@@ -53,10 +53,10 @@ async function mockApi(page: Page) {
     if (path.endsWith('/api/auth/login') && method === 'POST') {
       const { username } = route.request().postDataJSON() as { username: string }
       const isWorker = username === 'demo-worker'
-      return respond({ token: 'test-token', username, role: isWorker ? 'Worker' : 'Manager', workerId: isWorker ? worker.id : null, isDemo: true, workspaceName: 'Bright & Co. Cleaning' })
+      return respond({ token: 'test-token', username, role: isWorker ? 'Worker' : 'Manager', workerId: isWorker ? worker.id : null, isDemo: true, workspaceName: 'Juhon Siivousyritys' })
     }
     if (path.endsWith('/api/me'))
-      return respond({ username: 'demo', role: 'Manager', workspaceName: 'Bright & Co. Cleaning', workerId: null })
+      return respond({ username: 'demo', role: 'Manager', workspaceName: 'Juhon Siivousyritys', workerId: null })
     if (path.endsWith('/api/workers'))
       return respond([worker])
     if (path.endsWith('/api/sites') && method === 'GET')

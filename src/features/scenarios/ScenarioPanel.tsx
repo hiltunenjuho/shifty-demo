@@ -64,7 +64,7 @@ export function ScenarioCatalogView({ language, onSelect }: Pick<Props, 'languag
         <button
           className="primary-button"
           onClick={() => onSelect(scenario.id)}
-          data-tutorial={index === 0 ? 'scenario-start' : undefined}
+          data-tour={index === 0 ? 'scenario-start' : undefined}
           title={language === 'fi' ? 'Avaa tämä tilanne varsinaisessa vuorokalenterissa' : 'Open this situation in the real shift calendar'}
         >
           {language === 'fi' ? 'Aloita skenaario' : 'Start scenario'}<ArrowRight size={15} />
@@ -125,7 +125,7 @@ export function ScenarioPanel({
           className="primary-button ai-primary-button"
           onClick={onAskAi}
           disabled={aiLoading}
-          data-tutorial="scenario-ai"
+          data-tour="scenario-ai"
           title={language === 'fi'
             ? 'Ratkaisee tilanteen palvelimen tarkistamalla tavalla ja päivittää kalenterin heti'
             : 'Solves the situation with server-validated rules and updates the calendar immediately'}

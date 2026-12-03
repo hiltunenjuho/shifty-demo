@@ -1,10 +1,10 @@
 # Shifty
 
-**Työnjohdon vuorosuunnittelu, poissaolojen ja sijaisten hallinta sekä työntekijän vuoronäkymä yhdessä demossa.**
+**Juhon Siivousyrityksen vuorosuunnittelu, poissaolojen paikkailu, Game Mode ja työntekijän oma vuoronäkymä yhdessä demossa.**
 
-Shifty on erästä työhakemusta varten rakennettu selainpohjainen minidemo kuvitteellisen siivoustiimin päivittäiseen työvuorojen hallintaan. Esihenkilö voi suunnitella vuoroja sekä ratkaista poissaoloja ja sijaisongelmia, ja työntekijä näkee oman vuoronsa. Kyseessä ei ole tuotantokäyttöön tarkoitettu toiminnanohjausjärjestelmä.
+Shifty on erästä työhakemusta varten rakennettu selainpohjainen minidemo kuvitteellisen siivoustiimin päivittäiseen työvuorojen hallintaan. Esihenkilön oletusnäkymä on Dashboard, jonka jälkeen päävälilehdillä avautuvat Kalenterit, Tiimi, Insights ja AI. Työntekijä näkee vain oman vuoronsa, tehtävälistansa, työaikansa ja pyynnöt.
 
-**AI on osa vuorosuunnittelua:** tekoälysuunnittelija käyttää Groq-palvelua, antaa validoitavia vuoroehdotuksia ja käyttää rajattua, pseudonymisoitua suunnittelukontekstia. Ehdotuksia ei tallenneta ilman erillistä hyväksyntää.
+**AI on osa vuorosuunnittelua:** chatti käyttää Groq-palvelua, jos palvelimella on `GROQ_API_KEY`; ilman avainta tai palveluntarjoajavirheessä sama rajapinta käyttää determinististä, validointiin sidottua sääntömoottoria. AI voi hakea sijaisia, optimoida viikkoa ja luoda koko seuraavan kuukauden esikatselun yhdellä pyynnöllä. Muutoksia ei tallenneta ilman käyttäjän erillistä hyväksyntää.
 
 > Kaikki tiimit, henkilöt ja tilanteet ovat kuvitteellisia. Älä syötä oikeita henkilötietoja tai luottamuksellisia tietoja. Demoa ei yhdistetä oikeisiin yritysjärjestelmiin.
 
@@ -24,10 +24,11 @@ Ensimmäisellä kirjautumisella näytetään roolikohtainen opastus. Sen voi ohi
 
 ### Esimerkkityönkulut
 
-1. Kirjaudu esihenkilönä, avaa **Työvuorot** ja suunnittele uusi vuoro.
-2. Kokeile poikkeustilannetta valitsemalla vuorolle **Etsi sijainen**. Valitse soveltuva työntekijä tai tarkista ilmoitus, jos ketään sopivaa ei löydy. Saatavuutta, osaamista ja päällekkäisyyksiä tarkistetaan.
-3. Etusivun **Arvo demotilanne** tarjoaa esimerkkitilanteen, jonka voi ratkaista olemassa olevilla toiminnoilla. Arpominen ei itsessään muuta tietoja.
-4. Kirjaudu ulos ja kokeile työntekijän roolia erillisessä työtilassa: avaa Ainon vuoro, merkitse tehtäviä ja aloita tai päätä vuoro.
+1. Kirjaudu esihenkilönä. **Dashboard** näyttää päivän kokonaisuuden, tulevat vuorot, työkuorman ja poissaolon.
+2. Avaa **Kalenterit** ja vaihda Viikko/Kuukausi-näkymää tai suodata kohteen tai työntekijän mukaan. Vahvistettu, paikattu, ristiriitainen ja vapaa kapasiteetti erottuvat värein.
+3. Avaa **Game Mode**, valitse skenaario ja siirry Inboxiin. Ratkaise tehtävä yhden klikkauksen AI-ratkaisulla tai suoraan kalenterissa.
+4. Avaa **AI**, tee vapaamuotoinen pyyntö tai valitse **Luo seuraavan kuukauden vuorot**. Tarkista esikatselu ja hyväksy se vasta tämän jälkeen.
+5. Kirjaudu ulos tai vaihda roolia: työntekijänä Aino näkee vain omat vuorot, tehtävät, kellotuksen sekä vapaa-/vuoronvaihtopyynnön.
 
 Esihenkilö voi myös lisätä työntekijöitä ja kohteita, kirjata saatavuutta, luoda toistuvia vuoroja, katsoa viikkoanalytiikkaa ja tapahtumahistoriaa sekä käyttää tekoälysuunnittelijaa. Tekoälyn ehdotukset validoidaan eikä niitä tallenneta ilman erillistä hyväksyntää. Rekisteröityneet esihenkilötilit voivat luoda kertakäyttöisiä kutsuja, joilla työntekijä liittyy samaan työtilaan; kutsuja ei voi luoda väliaikaisessa demotyötilassa.
 
@@ -45,10 +46,12 @@ Esihenkilö voi myös lisätä työntekijöitä ja kohteita, kirjata saatavuutta
 
 - **Tilat ja tunnistus:** kirjautuminen, uuden esihenkilötyötilan rekisteröinti, kertakäyttöiset työntekijäkutsut sekä väliaikaiset erilliset demotyötilat.
 - **Työnjohto:** vuorojen luonti, muokkaus, peruuttaminen ja viikkotoisto; työntekijöiden, kohteiden, osaamisen ja saatavuuden hallinta.
+- **Kalenteri:** viikko- ja kuukausinäkymä, kohde- ja työntekijäsuodatus, työkuorma sekä selkeä vuorotilojen värikoodaus.
+- **Game Mode ja Inbox:** skenaariovalinta, ilmoitusbadge, avattava tehtäväkortti ja AI- tai käsinratkaisu.
 - **Poikkeustilanteet:** päällekkäisyyksien ja osaamisvaatimusten tarkistus, sijaisten etsintä ja vuoron siirto.
-- **Työntekijätyönkulku:** omien vuorojen näkyminen, työaikakirjaus ja tehtävälistan suoritus.
-- **Tilannekuva:** ilmoitukset, tapahtumahistoria ja viikkotason työkuormatilasto.
-- **AI ja PWA:** validoitavat Groq-ehdotukset sekä asennettava sovelluskuori ja käyttäjäkohtainen offline-vuoroluonnosjono.
+- **Työntekijätyönkulku:** omien vuorojen näkyminen, työaikakirjaus, tehtävälista sekä vuoronvaihto-, vapaa- ja poissaolopyyntö.
+- **Tilannekuva:** ilmoitukset, tapahtumahistoria, viikkotason työkuormatilasto ja Insightsin AI-yhteenveto.
+- **AI ja PWA:** Groq + deterministinen fallback, kuukausisuunnitelma, hyväksyntä ennen tallennusta sekä asennettava sovelluskuori ja käyttäjäkohtainen offline-vuoroluonnosjono.
 - **Rajaus:** tavoitteena on toimiva kuvitteellinen työnhakudemo, ei tuotantotason siivousyrityksen järjestelmä.
 
 ## Käynnistä paikallisesti
@@ -66,7 +69,7 @@ Tarvitset Node.js:n (Render-build käyttää versiota 22), npm:n ja .NET 10 SDK:
 3. Käynnistä käyttöliittymä toisessa terminaalissa: `npm run dev`.
 4. Avaa Viten ilmoittama osoite, normaalisti [localhost:5173](http://localhost:5173/).
 
-Paikallinen Development-API käyttää oletuksena muistissa olevaa tietokantaa; tiedot katoavat API:n uudelleenkäynnistyksessä. Se ei tarvitse tietokantaa eikä salaisuuksia ydintoimintoihin. AI vaatii kuitenkin `GROQ_API_KEY`-ympäristömuuttujan API-prosessille ja toimivan palveluntarjoajayhteyden. Käytä vain kuvitteellisia tietoja. Tuotantoon tarvitaan PostgreSQL ja erillinen JWT-salaisuus; katso [ROADMAP](ROADMAP.md).
+Paikallinen Development-API käyttää oletuksena muistissa olevaa tietokantaa; tiedot katoavat API:n uudelleenkäynnistyksessä. Se ei tarvitse tietokantaa eikä salaisuuksia ydintoimintoihin. `GROQ_API_KEY` aktivoi kielimallin; ilman sitä AI-chat, optimointi ja kuukausisuunnitelma toimivat deterministisellä sääntömoottorilla. Käytä vain kuvitteellisia tietoja. Tuotantoon tarvitaan PostgreSQL ja erillinen JWT-salaisuus; katso [ROADMAP](ROADMAP.md).
 
 Jos kehität PostgreSQL-yhteydellä, kopioi ympäristömuuttujien nimet [api/.env.example](api/.env.example)-tiedostosta ja aseta arvot API-prosessin ympäristöön. ASP.NET Core ei lataa projektin `.env`-tiedostoa automaattisesti. Käytä paikalliseen kehitykseen ja testaukseen erillistä tietokantaa tai Neon-haaraa, älä tuotantotietokantaa. [neon.ts](neon.ts) määrittää valinnaisen `@neon/config`-haarapolitiikan, mutta ei siirrä yhteysmerkkijonoa API-prosessiin. Renderissä salaisuudet asetetaan palvelun Environment-näkymässä; yhteysmerkkijonoa ei pidä lisätä repositorioon.
 
@@ -89,7 +92,7 @@ Lint, build, selain-, PWA- ja integraatiotestit sekä PostgreSQL:n rinnakkaisuus
 - **Käyttöliittymä:** React, TypeScript ja Vite; suomi ja englanti sekä asennettava PWA.
 - **Palvelin:** ASP.NET Core 10 -minimal API, JWT-tunnistautuminen, roolirajat, pyyntörajat ja työtilakohtainen tietojen rajaus.
 - **Tietokanta:** PostgreSQL tuotannossa; EF Core InMemory paikallisessa kehityksessä ilman tietokantayhteyttä.
-- **AI:** palvelimen kautta käytettävä Groq. Palvelulle lähetetään käyttäjän pyyntö ja rajattu pseudonymisoitu vuorosuunnittelukonteksti; avain ei kuulu selaimeen. Käytä vain kuvitteellisia tietoja.
+- **AI:** palvelimen kautta käytettävä Groq sekä deterministinen sääntömoottorifallback. Palvelulle lähetetään käyttäjän pyyntö ja rajattu pseudonymisoitu vuorosuunnittelukonteksti; avain ei kuulu selaimeen. Koko kuukauden ehdotukset tarkistetaan ennen hyväksyntää.
 - **Offline:** asennettu sovelluskuori ja paikallisesti jonotetut uudet vuoroluonnokset. API-vastauksia ei tallenneta offline-välimuistiin.
 - **Erillisyys:** jokainen demokirjautuminen saa oman väliaikaisen työtilan; rekisteröity työtila voi jakaa tietonsa kutsuttujen työntekijätilien kanssa.
 

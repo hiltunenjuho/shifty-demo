@@ -1,6 +1,6 @@
 # Shifty — arkkitehtuurikartta
 
-> **Pikaversio:** Selain → API → työtilaan rajattu tietokanta. Kirjautuminen, kutsut ja väliaikaiset demotyötilat kulkevat saman rajapinnan kautta; AI on valinnainen palvelinpuolen lisäosa.
+> **Pikaversio:** Selain → API → työtilaan rajattu tietokanta. Juhon Siivousyrityksen demo tarjoaa esihenkilölle Dashboard-, kalenteri-, tiimi-, Insights- ja AI-näkymät sekä erillisen työntekijäroolin. AI käyttää Groqia, mutta validi deterministinen sääntömoottori kattaa paikallisen käytön ilman palvelinavainta.
 >
 > Kummassakin kaaviossa on kaksi palstaa. Lue palstan sisällä ylhäältä alas; nuoli palstojen välillä näyttää yhteyden. Värit tunnistavat teknologioita, eivät valmiusastetta.
 
@@ -61,7 +61,7 @@ flowchart LR
 
 **Pääpolku:** selain → API → tietokanta. Selain ei yhdistä suoraan tietokantaan. Kirjautuminen ja rekisteröinti luovat JWT:n, jonka työtila- ja roolivaatimukset rajataan JWT-avaimen lisäksi jokaisessa tietokantakyselyssä. Väliaikainen demokirjautuminen luo aina oman työtilan; rekisteröidyn esihenkilön kertakäyttöinen kutsu liittää työntekijän olemassa olevaan työtilaan.
 
-Offline-luonnokset säilyvät käyttäjän tunnukselle yksilöidyssä selaintallennuksessa, mutta eivät tee API:sta offline-käytettävää. AI-ehdotus validoidaan sekä suunnittelun että erillisen hyväksynnän yhteydessä eikä tallennu ilman hyväksyntää; Groq-avain pysyy palvelimella.
+Offline-luonnokset säilyvät käyttäjän tunnukselle yksilöidyssä selaintallennuksessa, mutta eivät tee API:sta offline-käytettävää. AI-ehdotus validoidaan sekä suunnittelun että erillisen hyväksynnän yhteydessä eikä tallennu ilman hyväksyntää; Groq-avain pysyy palvelimella. Seuraavan kuukauden luonti tuottaa valikoitavissa olevan esikatselun, jonka hyväksyntä voi luoda koko kuukausisarjan yhdessä transaktiossa.
 
 ## 2 · Muutoksesta julkaistuksi sovellukseksi
 
@@ -113,15 +113,16 @@ flowchart LR
 | Polku | Sisältö ja riippuvuussuunta |
 | --- | --- |
 | `src/main.tsx` | React-sovelluksen käynnistys; lataa `App.tsx`-käyttöliittymän ja tyylit. |
-| `src/App.tsx` | Näkymät, roolikohtainen navigointi, kirjautuminen/rekisteröinti, onboarding, lomakkeet ja offline-jonon UI. Kutsuu `src/api.ts`:ää. |
+| `src/App.tsx` | Dashboard-first-navigaatio, Game Mode/Inbox-virta, AI-chat ja hyväksyntä, roolikohtaiset näkymät, tarkka spotlight-opastus, lomakkeet ja offline-jonon UI. Kutsuu `src/api.ts`:ää. |
+| `src/features/planning/PlanningCalendars.tsx` | Viikko- ja kuukausikalenterit, kohde-/työntekijäsuodatus, kuormakatsaus sekä vahvistettujen, paikkailtujen, ristiriitaisten ja vapaiden vuorojen värit. |
 | `src/api.ts` | Yksi selaimen HTTP-rajapinta, API-osoitteen valinta, virheiden käsittely ja offline-jonon avain. |
 | `src/types.ts` | Frontendin API-vastauksia ja lomakemuotoja kuvaavat TypeScript-tyypit. |
 | `api/Shifty.Api/Program.cs` | Composition root: ympäristö, PostgreSQL/InMemory, JWT, CORS, rate limiting, seed-ajo ja endpoint-ryhmien rekisteröinti. |
 | `api/Shifty.Api/AuthEndpoints.cs` | Rekisteröinti, demo- ja tavallinen kirjautuminen, oma profiili sekä tiimikutsut. |
 | `api/Shifty.Api/OperationsEndpoints.cs` | Vuorot, kohteet, työntekijät, saatavuus, poikkeukset, työaika, tehtävälistat, ilmoitukset, historia ja analytiikka. |
-| `api/Shifty.Api/AssistantEndpoints.cs` | Groq-pyyntö, pseudonymisoitu suunnittelukonteksti, vastausvalidointi ja erillinen hyväksyntäkirjaus. |
+| `api/Shifty.Api/AssistantEndpoints.cs` | Groq-pyyntö, vapaa chatti, viikkooptimointi, koko kuukauden generointi, deterministinen fallback, vastausvalidointi ja erillinen hyväksyntäkirjaus. |
 | `api/Shifty.Api/Models.cs` | EF Core -entiteetit, relaatiotason avaimet ja API:n tietueet. |
-| `api/Shifty.Api/SeedData.cs` | Demokäyttäjät ja kuvitteellinen lähtöaineisto uusille tai palautetuille työtiloille. |
+| `api/Shifty.Api/SeedData.cs` | Juhon Siivousyrityksen realistinen viikkosiemen, yksi poissaolo, alkuperäisten vuorojen paikkailu, kapasiteettiaukot ja demokäyttäjät. |
 | `api/Shifty.Api/ApiHelpers.cs` | Tokenit, salasana-aineisto, työtila-avaimet, lukitukset ja tapahtumaloki. |
 | `api/Shifty.Api/GuestCleanupService.cs` | Väliaikaisten demotyötilojen ajastettu siivous. |
 | `e2e/`, `integration/`, `pwa/` | Testikerrokset mockatusta UI:sta API-integraatioon ja tuotantobuildin PWA-käyttökokemukseen. |

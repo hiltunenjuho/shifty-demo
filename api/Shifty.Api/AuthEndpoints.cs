@@ -121,7 +121,7 @@ public static class AuthEndpoints
                     ? await db.Database.BeginTransactionAsync(cancellationToken)
                     : null;
                 var guestName = $"guest-{Guid.NewGuid():N}";
-                var guestWorkspace = await SeedData.CreateWorkspaceAsync(db, guestName, "Bright & Co. Cleaning", cancellationToken);
+                var guestWorkspace = await SeedData.CreateWorkspaceAsync(db, guestName, "Juhon Siivousyritys", cancellationToken);
                 var workerId = username == SeedData.DemoWorkerUsername
                     ? (await db.Workers.SingleAsync(item => item.WorkspaceId == guestWorkspace.Id &&
                         item.Name == SeedData.DemoWorkerName, cancellationToken)).Id

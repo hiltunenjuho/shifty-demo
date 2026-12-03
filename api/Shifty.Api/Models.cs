@@ -126,10 +126,14 @@ public sealed record ReassignRequest(Guid WorkerId);
 public sealed record AvailabilityRequest(Guid WorkerId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool IsAvailable, string Label);
 public sealed record ClockRequest(string Action);
 public sealed record ChecklistRequest(string ItemId, bool Done);
-public sealed record AssistantRequest(string Message);
-public sealed record AssistantSuggestion(Guid WorkerId, Guid SiteId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Reason);
+public sealed record AssistantRequest(string Message, string? Mode = null);
+public sealed record AssistantSuggestion(
+    Guid WorkerId, Guid SiteId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Reason,
+    string? PlanMode = null);
 public sealed record AssistantApplyRequest(AssistantSuggestion[] Suggestions);
-public sealed record AssistantResponse(string Reply, IReadOnlyList<AssistantSuggestion> Suggestions, bool RequiresApproval);
+public sealed record AssistantResponse(
+    string Reply, IReadOnlyList<AssistantSuggestion> Suggestions, bool RequiresApproval,
+    string? Mode = null);
 public sealed record AssistantScenarioRequest(
     string ScenarioId, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt);
 public sealed record AssistantScenarioResult(

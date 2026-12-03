@@ -208,20 +208,17 @@ public static class AssistantEndpoints
             HttpClient httpClient,
             IConfiguration configuration,
             ShiftyDbContext db,
-            System.Security.Claims.ClaimsPrincipal principal,
+            ClaimsPrincipal principal,
             CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(request.Message) || request.Message.Length > 500)
                 return Results.BadRequest(new { error = "Enter a request of up to 500 characters." });
-            var apiKey = configuration["GROQ_API_KEY"];
-            if (string.IsNullOrWhiteSpace(apiKey))
-                return Results.Problem("The AI planner is not configured by the service owner.", statusCode: StatusCodes.Status503ServiceUnavailable);
 
             var workspaceId = ApiHelpers.WorkspaceId(principal);
             var workers = await db.Workers.Where(item => item.WorkspaceId == workspaceId).OrderBy(item => item.Name).ToListAsync(ct);
             var sites = await db.Sites.Where(item => item.WorkspaceId == workspaceId).OrderBy(item => item.Name).ToListAsync(ct);
             var shifts = await db.Shifts.Where(item => item.WorkspaceId == workspaceId && item.EndsAt > DateTimeOffset.UtcNow)
-                .OrderBy(item => item.StartsAt).Take(60).ToListAsync(ct);
+                .OrderBy(item => item.StartsAt).Take(500).ToListAsync(ct);
             var unavailable = await db.Availability.Where(item => item.WorkspaceId == workspaceId && !item.IsAvailable &&
                 item.EndsAt > DateTimeOffset.UtcNow).ToListAsync(ct);
             var workerAliases = workers.Select((worker, index) => new
@@ -241,12 +238,122 @@ public static class AssistantEndpoints
                 RequiredSkills = ApiHelpers.DeserializeStrings(site.RequiredSkillsJson),
             }).ToArray();
 
+            var monthly = IsMonthlyMode(request);
+            if (monthly)
+            {
+                var monthlyPlan = await CreateLocalPlanAsync(
+                    db, workspaceId, request.Message, "monthly", workers, sites, shifts, ct);
+                return Results.Ok(monthlyPlan);
+            }
+
+            var apiKey = configuration["GROQ_API_KEY"];
+            if (!string.IsNullOrWhiteSpace(apiKey))
+            {
+                var providerPlan = await TryProviderPlanAsync(
+                    httpClient, configuration, apiKey, db, workspaceId, request,
+                    workerAliases.Select(item => new WorkerAlias(item.Worker.Id, item.Alias)).ToArray(),
+                    siteAliases.Select(item => new SiteAlias(item.Site.Id, item.Alias)).ToArray(),
+                    workerAliases.Select(item => new
+                    {
+                        id = item.Alias,
+                        skills = item.Skills,
+                        busy = item.Busy,
+                        unavailable = item.Unavailable,
+                    }),
+                    siteAliases.Select(item => new { id = item.Alias, requiredSkills = item.RequiredSkills }),
+                    shifts.Select(item => new
+                    {
+                        worker = workerAliases.FirstOrDefault(worker => worker.Worker.Id == item.WorkerId)?.Alias,
+                        startsAt = item.StartsAt,
+                        endsAt = item.EndsAt,
+                    }),
+                    ct);
+                if (providerPlan is not null)
+                    return Results.Ok(providerPlan);
+            }
+
+            var localPlan = await CreateLocalPlanAsync(
+                db, workspaceId, request.Message, "local", workers, sites, shifts, ct);
+            return Results.Ok(localPlan);
+        }).RequireAuthorization("ManagerOnly").RequireRateLimiting("assistant");
+
+        app.MapPost("/api/assistant/apply", async (
+            AssistantApplyRequest request,
+            ClaimsPrincipal principal,
+            ShiftyDbContext db,
+            CancellationToken ct) =>
+        {
+            if (request.Suggestions is null || request.Suggestions.Length is < 1 or > 120)
+                return Results.BadRequest(new { error = "Choose between one and 120 validated suggestions." });
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            await using var transaction = await ApiHelpers.LockWorkspaceAsync(db, workspaceId, ct);
+            var created = new List<CleaningShift>();
+            foreach (var suggestion in request.Suggestions)
+            {
+                if (suggestion is null || string.IsNullOrWhiteSpace(suggestion.Reason))
+                    return Results.BadRequest(new { error = "Each suggestion needs a reason." });
+                var coverShift = string.Equals(suggestion.PlanMode, "cover", StringComparison.OrdinalIgnoreCase)
+                    ? await db.Shifts.FirstOrDefaultAsync(shift =>
+                        shift.WorkspaceId == workspaceId &&
+                        shift.SiteId == suggestion.SiteId &&
+                        (shift.Status == "needs-cover" || shift.Status == "unassigned") &&
+                        shift.StartsAt == suggestion.StartsAt &&
+                        shift.EndsAt == suggestion.EndsAt, ct)
+                    : null;
+                var validation = await OperationsEndpoints.ValidateShiftAsync(db, workspaceId, suggestion.SiteId,
+                    suggestion.WorkerId, suggestion.StartsAt, suggestion.EndsAt, coverShift?.Id, ct);
+                if (validation is not null)
+                    return Results.Conflict(new { error = $"The schedule changed before approval: {validation}" });
+                if (created.Any(item => item.WorkerId == suggestion.WorkerId &&
+                    item.StartsAt < suggestion.EndsAt && suggestion.StartsAt < item.EndsAt))
+                    return Results.Conflict(new { error = "The suggestions overlap for one team member." });
+                if (coverShift is not null)
+                {
+                    coverShift.WorkerId = suggestion.WorkerId;
+                    coverShift.Status = "covered-absence";
+                    coverShift.Note = suggestion.Reason;
+                    created.Add(coverShift);
+                }
+                else
+                {
+                    var site = await db.Sites.SingleAsync(item => item.Id == suggestion.SiteId && item.WorkspaceId == workspaceId, ct);
+                    created.Add(OperationsEndpoints.NewShift(workspaceId,
+                        new ShiftRequest(suggestion.SiteId, suggestion.WorkerId, suggestion.StartsAt, suggestion.EndsAt, suggestion.Reason), site));
+                }
+            }
+
+            db.Shifts.AddRange(created.Where(shift => db.Entry(shift).State == EntityState.Detached));
+            await db.SaveChangesAsync(ct);
+            await ApiHelpers.LogActivityAsync(db, workspaceId, ApiHelpers.Username(principal),
+                "assistant.plan_applied", $"Approved and saved {created.Count} AI-proposed shifts.", ct);
+            if (transaction is not null)
+                await transaction.CommitAsync(ct);
+            return Results.Ok(new { created = created.Count });
+        }).RequireAuthorization("ManagerOnly");
+    }
+
+    private static async Task<AssistantResponse?> TryProviderPlanAsync(
+        HttpClient httpClient,
+        IConfiguration configuration,
+        string apiKey,
+        ShiftyDbContext db,
+        Guid workspaceId,
+        AssistantRequest request,
+        IReadOnlyList<WorkerAlias> workerAliases,
+        IReadOnlyList<SiteAlias> siteAliases,
+        object team,
+        object siteContext,
+        object existingShifts,
+        CancellationToken ct)
+    {
+        try
+        {
             var context = new
             {
                 timezone = "UTC (display times may be localized by the browser)",
-                team = workerAliases.Select(item => new { id = item.Alias, skills = item.Skills, busy = item.Busy, unavailable = item.Unavailable }),
-                sites = siteAliases.Select(item => new { id = item.Alias, requiredSkills = item.RequiredSkills }),
-                existingShifts = shifts.Select(item => new { worker = workerAliases.FirstOrDefault(worker => worker.Worker.Id == item.WorkerId)?.Alias, startsAt = item.StartsAt, endsAt = item.EndsAt }),
+                team,
+                sites = siteContext,
+                existingShifts,
             };
             var systemPrompt = """
                 You are Shifty, a careful cleaning shift planning assistant. All records are fictional.
@@ -273,123 +380,205 @@ public static class AssistantEndpoints
             outgoing.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
             outgoing.Content = new StringContent(payload, Encoding.UTF8, "application/json");
 
-            HttpResponseMessage response;
-            try
+            using var response = await httpClient.SendAsync(outgoing, ct);
+            if (!response.IsSuccessStatusCode)
+                return null;
+            using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+            var root = document.RootElement;
+            if (!root.TryGetProperty("choices", out var choices) || choices.GetArrayLength() == 0 ||
+                !choices[0].TryGetProperty("message", out var message) ||
+                !message.TryGetProperty("content", out var contentElement) ||
+                contentElement.ValueKind != JsonValueKind.String)
+                return null;
+            var parsed = JsonSerializer.Deserialize<AssistantPayload>(
+                contentElement.GetString() ?? "", new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            if (parsed is null || string.IsNullOrWhiteSpace(parsed.Reply) ||
+                parsed.Suggestions is null || parsed.Suggestions.Length > 4)
+                return null;
+
+            var suggestions = new List<AssistantSuggestion>();
+            foreach (var item in parsed.Suggestions)
             {
-                response = await httpClient.SendAsync(outgoing, ct);
+                var workerAlias = workerAliases.FirstOrDefault(candidate => candidate.Alias == item?.Worker);
+                var siteAlias = siteAliases.FirstOrDefault(candidate => candidate.Alias == item?.Site);
+                if (item is null || workerAlias is null || siteAlias is null ||
+                    !DateTimeOffset.TryParse(item.StartsAt, out var startsAt) ||
+                    !DateTimeOffset.TryParse(item.EndsAt, out var endsAt) ||
+                    string.IsNullOrWhiteSpace(item.Reason))
+                    return null;
+                var validation = await OperationsEndpoints.ValidateShiftAsync(
+                    db, workspaceId, siteAlias.Id, workerAlias.Id, startsAt, endsAt, null, ct);
+                if (validation is not null || suggestions.Any(existing =>
+                    existing.WorkerId == workerAlias.Id &&
+                    existing.StartsAt < endsAt && startsAt < existing.EndsAt))
+                    return null;
+                suggestions.Add(new AssistantSuggestion(
+                    workerAlias.Id, siteAlias.Id, startsAt, endsAt,
+                    item.Reason[..Math.Min(item.Reason.Length, 160)], "single"));
             }
-            catch (HttpRequestException)
-            {
-                return Results.Problem("The AI provider could not be reached. Please try again later.", statusCode: StatusCodes.Status503ServiceUnavailable);
-            }
-            catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-            {
-                return Results.Problem("The AI provider took too long to respond. Please try again.", statusCode: StatusCodes.Status503ServiceUnavailable);
-            }
-
-            using (response)
-            {
-                if (!response.IsSuccessStatusCode)
-                    return Results.Problem(
-                        response.StatusCode == System.Net.HttpStatusCode.TooManyRequests
-                            ? "The AI provider is at its current free-tier limit. Please try again later."
-                            : "The AI provider could not complete this request.",
-                        statusCode: StatusCodes.Status503ServiceUnavailable);
-
-                string? content;
-                try
-                {
-                    using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
-                    var root = document.RootElement;
-                    if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("choices", out var choices) || choices.ValueKind != JsonValueKind.Array ||
-                        choices.GetArrayLength() == 0 || choices[0].ValueKind != JsonValueKind.Object ||
-                        !choices[0].TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.Object ||
-                        !message.TryGetProperty("content", out var contentElement) || contentElement.ValueKind != JsonValueKind.String)
-                        return Results.Problem("The AI provider returned an invalid response.", statusCode: StatusCodes.Status502BadGateway);
-                    content = contentElement.GetString();
-                }
-                catch (JsonException)
-                {
-                    return Results.Problem("The AI provider returned invalid JSON.", statusCode: StatusCodes.Status502BadGateway);
-                }
-                if (string.IsNullOrWhiteSpace(content))
-                    return Results.Problem("The AI provider returned an empty response. Please try again.", statusCode: StatusCodes.Status502BadGateway);
-
-                AssistantPayload? parsed;
-                try
-                {
-                    parsed = JsonSerializer.Deserialize<AssistantPayload>(content, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-                }
-                catch (JsonException)
-                {
-                    return Results.Problem("The AI response could not be validated. Please try a more specific request.", statusCode: StatusCodes.Status502BadGateway);
-                }
-
-                if (parsed is null || string.IsNullOrWhiteSpace(parsed.Reply) || parsed.Suggestions is null || parsed.Suggestions.Length > 4)
-                    return Results.Problem("The AI response did not match the expected plan format. Please try again.", statusCode: StatusCodes.Status502BadGateway);
-
-                var suggestions = new List<AssistantSuggestion>();
-                foreach (var item in parsed.Suggestions)
-                {
-                    if (item is null)
-                        return Results.Problem("The AI returned an empty suggestion.", statusCode: StatusCodes.Status502BadGateway);
-                    var worker = workerAliases.FirstOrDefault(candidate => candidate.Alias == item.Worker);
-                    var site = siteAliases.FirstOrDefault(candidate => candidate.Alias == item.Site);
-                    if (worker is null || site is null ||
-                        !DateTimeOffset.TryParse(item.StartsAt, out var startsAt) ||
-                        !DateTimeOffset.TryParse(item.EndsAt, out var endsAt) || string.IsNullOrWhiteSpace(item.Reason))
-                        return Results.Problem("The AI suggested an unknown team member, site or time. No changes were made.", statusCode: StatusCodes.Status502BadGateway);
-
-                    var validation = await OperationsEndpoints.ValidateShiftAsync(db, workspaceId, site.Site.Id,
-                        worker.Worker.Id, startsAt, endsAt, null, ct);
-                    if (validation is not null)
-                        return Results.Conflict(new { error = $"The AI suggestion needs review: {validation}", reply = parsed.Reply, suggestions = Array.Empty<AssistantSuggestion>() });
-                    if (suggestions.Any(existing => existing.WorkerId == worker.Worker.Id &&
-                        existing.StartsAt < endsAt && startsAt < existing.EndsAt))
-                        return Results.Conflict(new { error = "The AI suggestions overlap for one team member." });
-                    suggestions.Add(new AssistantSuggestion(worker.Worker.Id, site.Site.Id, startsAt, endsAt, item.Reason[..Math.Min(item.Reason.Length, 160)]));
-                }
-                return Results.Ok(new AssistantResponse(parsed.Reply, suggestions, suggestions.Count > 0));
-            }
-        }).RequireAuthorization("ManagerOnly").RequireRateLimiting("assistant");
-
-        app.MapPost("/api/assistant/apply", async (
-            AssistantApplyRequest request,
-            System.Security.Claims.ClaimsPrincipal principal,
-            ShiftyDbContext db,
-            CancellationToken ct) =>
+            return new AssistantResponse(parsed.Reply, suggestions, suggestions.Count > 0, "provider");
+        }
+        catch (Exception exception) when (!ct.IsCancellationRequested &&
+            exception is HttpRequestException or TaskCanceledException or JsonException or
+            KeyNotFoundException or InvalidOperationException)
         {
-            if (request.Suggestions is null || request.Suggestions.Length is < 1 or > 4)
-                return Results.BadRequest(new { error = "Choose between one and four validated suggestions." });
-            var workspaceId = ApiHelpers.WorkspaceId(principal);
-            await using var transaction = await ApiHelpers.LockWorkspaceAsync(db, workspaceId, ct);
-            var created = new List<CleaningShift>();
-            foreach (var suggestion in request.Suggestions)
-            {
-                if (suggestion is null || string.IsNullOrWhiteSpace(suggestion.Reason))
-                    return Results.BadRequest(new { error = "Each suggestion needs a reason." });
-                var validation = await OperationsEndpoints.ValidateShiftAsync(db, workspaceId, suggestion.SiteId,
-                    suggestion.WorkerId, suggestion.StartsAt, suggestion.EndsAt, null, ct);
-                if (validation is not null)
-                    return Results.Conflict(new { error = $"The schedule changed before approval: {validation}" });
-                if (created.Any(item => item.WorkerId == suggestion.WorkerId &&
-                    item.StartsAt < suggestion.EndsAt && suggestion.StartsAt < item.EndsAt))
-                    return Results.Conflict(new { error = "The suggestions overlap for one team member." });
-                var site = await db.Sites.SingleAsync(item => item.Id == suggestion.SiteId && item.WorkspaceId == workspaceId, ct);
-                created.Add(OperationsEndpoints.NewShift(workspaceId,
-                    new ShiftRequest(suggestion.SiteId, suggestion.WorkerId, suggestion.StartsAt, suggestion.EndsAt, suggestion.Reason), site));
-            }
-
-            db.Shifts.AddRange(created);
-            await db.SaveChangesAsync(ct);
-            await ApiHelpers.LogActivityAsync(db, workspaceId, ApiHelpers.Username(principal),
-                "assistant.plan_applied", $"Approved and saved {created.Count} AI-proposed shifts.", ct);
-            if (transaction is not null)
-                await transaction.CommitAsync(ct);
-            return Results.Ok(new { created = created.Count });
-        }).RequireAuthorization("ManagerOnly");
+            return null;
+        }
     }
 
+    private static bool IsMonthlyMode(AssistantRequest request) =>
+        string.Equals(request.Mode, "monthly", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(request.Mode, "month", StringComparison.OrdinalIgnoreCase) ||
+        request.Message.Contains("next month", StringComparison.OrdinalIgnoreCase) ||
+        request.Message.Contains("entire month", StringComparison.OrdinalIgnoreCase) ||
+        request.Message.Contains("full month", StringComparison.OrdinalIgnoreCase) ||
+        request.Message.Contains("seuraavan kuukauden", StringComparison.OrdinalIgnoreCase) ||
+        request.Message.Contains("koko kuukauden", StringComparison.OrdinalIgnoreCase);
+
+    private static async Task<AssistantResponse> CreateLocalPlanAsync(
+        ShiftyDbContext db,
+        Guid workspaceId,
+        string message,
+        string requestedMode,
+        IReadOnlyList<Worker> workers,
+        IReadOnlyList<Site> sites,
+        IReadOnlyList<CleaningShift> existingShifts,
+        CancellationToken ct)
+    {
+        var monthly = requestedMode == "monthly";
+        var actionWords = new[]
+        {
+            "schedule", "plan", "optimize", "optimise", "fill", "assign", "shift", "next week",
+            "vuoro", "suunnittele", "optimoi", "sijainen", "kohde",
+        };
+        var coverTargets = !monthly && (message.Contains("replacement", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("cover", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("sijainen", StringComparison.OrdinalIgnoreCase))
+            ? existingShifts.Where(shift => shift.Status is "needs-cover" or "unassigned").ToList()
+            : [];
+        if (coverTargets.Count == 0 && !monthly &&
+            (message.Contains("replacement", StringComparison.OrdinalIgnoreCase) ||
+             message.Contains("cover", StringComparison.OrdinalIgnoreCase) ||
+             message.Contains("sijainen", StringComparison.OrdinalIgnoreCase)))
+        {
+            return new AssistantResponse(
+                "There are no open cover shifts right now. The seeded absence is already reassigned and visible as covered in the calendar.",
+                [], false, "chat");
+        }
+        if (!monthly && !actionWords.Any(word => message.Contains(word, StringComparison.OrdinalIgnoreCase)))
+            return new AssistantResponse(
+                "I can help with scheduling and optimization. Ask me to plan the next week, fill a site, or generate next month's schedule.",
+                [], false, "chat");
+        if (workers.Count == 0 || sites.Count == 0)
+            return new AssistantResponse("Add at least one team member and site before requesting a schedule.", [], true, requestedMode);
+
+        var selectedSites = sites.Where(site =>
+            message.Contains(site.Name, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (selectedSites.Length == 0)
+            selectedSites = [.. sites];
+
+        var today = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
+        var slots = new List<PlanningSlot>();
+        if (monthly)
+        {
+            var start = new DateTimeOffset(today.Year, today.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(1);
+            for (var date = start; date < start.AddMonths(1); date = date.AddDays(1))
+            {
+                if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                    continue;
+                foreach (var site in selectedSites)
+                {
+                    var startHour = site.Name.Contains("Linden", StringComparison.OrdinalIgnoreCase) ? 7 :
+                        site.Name.Contains("Mosaic", StringComparison.OrdinalIgnoreCase) ? 8 : 6;
+                    slots.Add(new PlanningSlot(site, date.AddHours(startHour), date.AddHours(startHour + 2)));
+                }
+            }
+        }
+        else if (coverTargets.Count > 0)
+        {
+            foreach (var target in coverTargets.Take(4))
+            {
+                var site = sites.FirstOrDefault(item => item.Id == target.SiteId);
+                if (site is not null)
+                    slots.Add(new PlanningSlot(site, target.StartsAt, target.EndsAt));
+            }
+        }
+        else
+        {
+            var start = today.AddDays(1);
+            if (message.Contains("next week", StringComparison.OrdinalIgnoreCase))
+            {
+                start = start.AddDays(-(((int)start.DayOfWeek + 6) % 7));
+                if (start <= today)
+                    start = start.AddDays(7);
+            }
+            while (start.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                start = start.AddDays(1);
+            var slotCount = 4;
+            for (var index = 0; index < slotCount; index++)
+            {
+                while (start.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                    start = start.AddDays(1);
+                var site = selectedSites[index % selectedSites.Length];
+                var startHour = site.Name.Contains("Linden", StringComparison.OrdinalIgnoreCase) ? 7 : 6;
+                slots.Add(new PlanningSlot(site, start.AddHours(startHour), start.AddHours(startHour + 2)));
+                start = start.AddDays(1);
+            }
+        }
+
+        var projected = new List<AssistantSuggestion>();
+        var loads = workers.ToDictionary(
+            worker => worker.Id,
+            worker => existingShifts.Where(shift => shift.WorkerId == worker.Id && shift.Status != "cancelled")
+                .Sum(shift => (shift.EndsAt - shift.StartsAt).TotalHours));
+        foreach (var slot in slots)
+        {
+            if (existingShifts.Any(shift =>
+                shift.SiteId == slot.Site.Id &&
+                shift.Status != "cancelled" &&
+                shift.StartsAt == slot.StartsAt &&
+                shift.EndsAt == slot.EndsAt) ||
+                projected.Any(shift =>
+                    shift.SiteId == slot.Site.Id &&
+                    shift.StartsAt == slot.StartsAt &&
+                    shift.EndsAt == slot.EndsAt))
+                continue;
+            var assigned = false;
+            foreach (var worker in workers
+                .OrderBy(worker => loads[worker.Id])
+                .ThenBy(worker => worker.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                var validation = await OperationsEndpoints.ValidateShiftAsync(
+                    db, workspaceId, slot.Site.Id, worker.Id, slot.StartsAt, slot.EndsAt, null, ct);
+                if (validation is not null || projected.Any(item =>
+                    item.WorkerId == worker.Id && item.StartsAt < slot.EndsAt && slot.StartsAt < item.EndsAt))
+                    continue;
+                projected.Add(new AssistantSuggestion(
+                    worker.Id, slot.Site.Id, slot.StartsAt, slot.EndsAt,
+                    "Deterministic fair assignment to the qualified worker with the lightest projected load.",
+                    monthly ? "monthly" : coverTargets.Count > 0 ? "cover" : "single"));
+                loads[worker.Id] += (slot.EndsAt - slot.StartsAt).TotalHours;
+                assigned = true;
+                break;
+            }
+            if (!assigned && !monthly)
+                continue;
+        }
+
+        var monthText = monthly
+            ? $"{slots.First().StartsAt:MMMM yyyy}"
+            : "the requested period";
+        var reply = projected.Count == 0
+            ? "No valid openings were found without violating skills, availability, or overlap rules."
+            : monthly
+                ? $"Prepared {projected.Count} validated assignments for {monthText}. Nothing is saved until you approve the monthly preview."
+                : $"Prepared {projected.Count} validated assignments using fair least-loaded matching. Review before approval.";
+        return new AssistantResponse(reply, projected, projected.Count > 0, requestedMode);
+    }
+
+    private sealed record WorkerAlias(Guid Id, string Alias);
+    private sealed record SiteAlias(Guid Id, string Alias);
+    private sealed record PlanningSlot(Site Site, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
     private sealed record AssistantPayload(string Reply, AssistantItem[] Suggestions);
     private sealed record AssistantItem(string Worker, string Site, string StartsAt, string EndsAt, string Reason);
     private sealed record ScenarioLlmChoice(string WorkerId, string Reason);

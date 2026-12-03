@@ -51,7 +51,7 @@ export function AinoView({ language, shifts, workerName, onClock, onChecklist, o
     }
   }
 
-  return <section className="aino-workspace" data-tutorial="aino-main">
+  return <section className="aino-workspace" data-tour="aino-main">
     <div className="aino-welcome panel">
       <div><p className="eyebrow small">{language === 'fi' ? 'AINON NÄKYMÄ' : 'AINO’S VIEW'}</p><h2>{language === 'fi' ? `Hei, ${workerName.split(' ')[0]}. Tässä on työpäiväsi.` : `Hi, ${workerName.split(' ')[0]}. Here is your day.`}</h2><p>{language === 'fi' ? 'Näet vain oman vuorosi, kohteen ohjeet ja seuraavan tehtävän.' : 'You only need your shift, site guidance and the next task.'}</p></div>
       {canSwitchRole && <button className="outline-button" onClick={onManager} title={language === 'fi' ? 'Palaa samaan demotyötilaan esihenkilön roolissa' : 'Return to the same demo workspace as manager'}>{language === 'fi' ? 'Esihenkilön näkymä' : 'Manager view'}<ArrowRight size={15} /></button>}
@@ -71,7 +71,7 @@ export function AinoView({ language, shifts, workerName, onClock, onChecklist, o
         {next.status === 'in-progress' && <button className="primary-button" onClick={() => onClock(next, 'stop')} title={language === 'fi' ? 'Päättää vuoron ja kirjaa toteutuneen työajan' : 'End the shift and record completed time'}><CheckCircle2 size={15} />{language === 'fi' ? 'Päätä vuoro' : 'Finish shift'}</button>}
       </div>
     </article> : <div className="panel aino-empty"><CheckCircle2 size={26} /><h2>{language === 'fi' ? 'Ei tulevia vuoroja' : 'No upcoming shifts'}</h2><p>{language === 'fi' ? 'Ratkaisu ei ole vielä lisännyt työpäiväänsi uutta vuoroa.' : 'The current solution has not added a new shift to this day.'}</p></div>}
-    <section className="panel worker-requests" data-tutorial="aino-request">
+    <section className="panel worker-requests" data-tour="aino-request">
       <div className="worker-request-head">
         <CalendarClock size={20} />
         <div>
