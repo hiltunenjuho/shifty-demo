@@ -8,7 +8,7 @@ Shifty on erästä työhakemusta varten rakennettu selainpohjainen minidemo. Sen
 
 ## Kokeile
 
-- **Demolinkki:** lisätään Render-julkaisun jälkeen, kun osoite ja toimivuus on varmistettu.
+- **Demolinkki:** [shifty-demo.onrender.com](https://shifty-demo.onrender.com/) — julkaistun demon työnkulut on vielä tarkistettava.
 - **Lähdekoodi:** [github.com/hiltunenjuho/shifty-demo](https://github.com/hiltunenjuho/shifty-demo).
 
 | Rooli | Käyttäjätunnus | Salasana |
