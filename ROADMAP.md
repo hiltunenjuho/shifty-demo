@@ -66,7 +66,7 @@ Ohje: [Neon: Connect from any application](https://neon.com/docs/connect/connect
 ## 2. Ota palvelut käyttöön Renderissä
 
 1. Avaa [Render Dashboard](https://dashboard.render.com/), yhdistä GitHub-tili ja anna Renderille pääsy tähän repositorioon.
-2. Vie muutokset GitHubin `main`-haaraan ja luo uusi **Blueprint** tästä repositoriosta. `render.yaml` määrittää Dockerilla rakennettavan `shifty-api`-palvelun Frankfurtissa, `/health`-tarkistuksen sekä `shifty-frontend`-staattisen sivuston.
+2. Vie muutokset GitHubin `main`-haaraan ja luo uusi **Blueprint** tästä repositoriosta. `render.yaml` määrittää Dockerilla rakennettavan `shifty-api`-palvelun Frankfurtissa, `/health`-tarkistuksen sekä `shifty-demo`-staattisen sivuston.
 3. Syötä Blueprintin pyytämään `DATABASE_URL`-kenttään Neonin yhteysmerkkijono. Syötä `GROQ_API_KEY` seuraavan vaiheen jälkeen tai heti, jos avain on jo luotu. `sync: false` -arvoja kysytään Blueprintin luonnissa; olemassa olevan palvelun arvoja muutetaan palvelun **Environment**-näkymässä.
 4. Varmista API:n Environment-näkymässä: `ASPNETCORE_ENVIRONMENT=Production`, `DATABASE_URL`, vähintään 32-merkkinen Renderin generoima `JWT_SECRET` ja oikea `ALLOWED_ORIGINS`. Blueprint viittaa frontendin Render-osoitteeseen; frontendin `VITE_API_URL` viittaa API:n Render-osoitteeseen.
 5. Odota molempien palvelujen deployta. Avaa API:n julkinen HTTPS-osoite polulla `/health`: vastauksessa pitäisi näkyä `{"status":"ok"}`. Avaa myös frontendin Render-osoite ja tarkista kirjautuminen.
@@ -90,7 +90,7 @@ API lähettää Groqille käyttäjän kirjoittaman pyynnön sekä rajatun pseudo
 
 ## 4. Tarkista käyttöliittymän julkaisu Renderissä
 
-1. Avaa Blueprintin luoman `shifty-frontend`-palvelun deploy-loki ja varmista, että build onnistui. Render julkaisee uuden version, kun valittuun haaraan työnnetään muutoksia.
+1. Avaa Blueprintin luoman `shifty-demo`-palvelun deploy-loki ja varmista, että build onnistui. Render julkaisee uuden version, kun valittuun haaraan työnnetään muutoksia.
 2. Avaa Renderin ilmoittama frontend-osoite ja tarkista molempien demoroolien kirjautuminen. Lisää varmistettu osoite README:hen.
 3. Frontendin build ei automaattisesti aja lint- tai testikomentoja; ne ajetaan erikseen ennen demon hyväksymistä. Jos `VITE_API_URL` muuttuu, deployaa frontend uudelleen, sillä osoite sisällytetään buildiin.
 

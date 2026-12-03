@@ -19,10 +19,10 @@ services:
       - key: ALLOWED_ORIGINS
         fromService:
           type: web
-          name: shifty-frontend
+          name: shifty-demo
           envVarKey: RENDER_EXTERNAL_URL
   - type: web
-    name: shifty-frontend
+    name: shifty-demo
     runtime: static
     buildCommand: npm ci && npm run build
     staticPublishPath: ./dist
