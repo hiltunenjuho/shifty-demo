@@ -5,7 +5,7 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: 'http://127.0.0.1:5174/shifty-demo/',
+    baseURL: 'http://127.0.0.1:5174/',
     ...devices['Desktop Chrome'],
     locale: 'en-US',
     launchOptions: { channel: 'chrome' },
@@ -33,7 +33,7 @@ export default defineConfig({
     },
     {
       command: 'npm run dev -- --host 127.0.0.1 --port 5174 --strictPort',
-      url: 'http://127.0.0.1:5174/shifty-demo/',
+      url: 'http://127.0.0.1:5174/',
       reuseExistingServer: false,
       env: { VITE_API_URL: 'http://127.0.0.1:5099' },
       timeout: 60_000,

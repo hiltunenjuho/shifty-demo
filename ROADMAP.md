@@ -11,12 +11,12 @@ Arkkitehtuurin kokonaiskuva ja teknologiavärien selite ovat [ARCHITECTURE.md](A
 - [x] React- ja TypeScript-käyttöliittymä, roolikohtaiset työnkulut ja kaksikielisyys.
 - [x] ASP.NET Core API, JWT-roolirajat sekä kehitys- ja tuotantotietokannan kytkennät.
 - [x] PWA, selaimen offline-vuoroluonnokset ja Playwright-testit.
-- [x] GitHub Actions-, Docker-, GitHub Pages- ja Render-konfiguraatiot.
+- [x] Docker- ja Render-konfiguraatiot frontendille ja API:lle.
 - [x] Arkkitehtuurikartta ja sen teknologia- sekä tilaselitteet.
 
 ### 🚧 Varmistettava ennen valmista demoa
 
-- [ ] Neon-, Render- ja GitHub Pages -asetukset sekä julkaistu demo toimivat päästä päähän.
+- [ ] Neon- ja Render-asetukset sekä julkaistu demo toimivat päästä päähän.
 - [ ] Oikea Groq-avain ja käytettävissä oleva malli toimivat julkaistussa API:ssa.
 - [ ] PostgreSQL:n rinnakkaisuustesti ja julkaistun demon hyväksyntätestit on ajettu.
 - [ ] Mobiili- ja työpöytänäkymät sekä PWA on tarkistettu oikeilla laitteilla.
@@ -33,7 +33,7 @@ Kun jokin vaihe tai tekninen osa valmistuu, päivitä tämän Kanbanin tehtävä
 | 2. Työnkulut | Vuorosuunnittelu, poissaolo ja sijainen, työntekijän vuoro ja tehtävälista | Toteutettu koodissa |
 | 3. Kokeiltavuus | Kaksi erillistä demoroolia, arvottavat tilanteet, roolikohtainen opastus ja uloskirjautuminen | Toteutettu koodissa; tarkista testitulokset |
 | 4. Laatu | Kielten ja ulkoasun viimeistely, automaattiset testit ja laitetarkistukset | Lint, build, selaintestit, PWA-testi ja muistitietokannan integraatiot läpäisty; PostgreSQL:n rinnakkaisuustesti ja oikeiden laitteiden tarkistus tekemättä |
-| 5. Julkaisu | GitHub Pages, Render, Neon ja Groq | Omistajan asetukset ja julkaistun demon tarkistus tarvitaan; julkaisua ei ole tässä vahvistettu |
+| 5. Julkaisu | Render, Neon ja Groq | Omistajan asetukset ja julkaistun demon tarkistus tarvitaan; julkaisua ei ole tässä vahvistettu |
 | 6. Valmis demo | Molemmat roolit, työnkulut, poikkeus ja AI toimivat julkaistuna; dokumentaatio ja rajoitukset vastaavat todellisuutta | Valmis vasta hyväksyntätarkistusten jälkeen |
 
 ## Ennen aloittamista
@@ -50,10 +50,10 @@ Tarvitset GitHub-, Render-, Neon- ja Groq-tilit sekä oikeuden muuttaa tämän r
 | `JWT_SECRET` | Render generoi blueprintfilen perusteella | Renderin API-palvelun Environment | Kyllä |
 | `GROQ_API_KEY` | Groq Consolen API Keys | Renderin API-palvelun Environment | Kyllä |
 | `GROQ_MODEL` | Groqin käytettävissä olevan mallin tunnus; oletus `openai/gpt-oss-20b` | Tarvittaessa Renderin API-palvelun Environment | Ei, mutta avain on salainen |
-| `ALLOWED_ORIGINS` | Julkaistun käyttöliittymän origin, esim. `https://hiltunenjuho.github.io` | Renderin API-palvelun Environment | Ei |
-| `VITE_API_URL` | Renderin julkaistun API:n HTTPS-osoite | GitHub Actionsin **variable** | Ei; päätyy selaimen koodiin |
+| `ALLOWED_ORIGINS` | Renderin käyttöliittymän HTTPS-origin | Renderin API-palvelun Environment; Blueprint viittaa frontend-palveluun | Ei |
+| `VITE_API_URL` | Renderin julkaistun API:n HTTPS-osoite | Renderin frontend-palvelun Environment; Blueprint viittaa API-palveluun | Ei; päätyy selaimen koodiin |
 
-Älä laita salaisuuksia `VITE_`-alkuisiin muuttujiin. `ALLOWED_ORIGINS` on pelkkä origin ilman `/shifty-demo/`-polkua ja ilman loppuviivaa; useita origineja voi erottaa pilkulla. `VITE_API_URL` on API:n todellinen origin ilman loppuviivaa, esim. `https://oma-palvelu.onrender.com`.
+Älä laita salaisuuksia `VITE_`-alkuisiin muuttujiin. `ALLOWED_ORIGINS` on pelkkä origin ilman polkua ja loppuviivaa; useita origineja voi erottaa pilkulla. `VITE_API_URL` on API:n todellinen origin ilman loppuviivaa, esim. `https://oma-palvelu.onrender.com`.
 
 ## 1. Luo Neon-tietokanta
 
@@ -63,14 +63,14 @@ Tarvitset GitHub-, Render-, Neon- ja Groq-tilit sekä oikeuden muuttaa tämän r
 
 Ohje: [Neon: Connect from any application](https://neon.com/docs/connect/connect-from-any-app).
 
-## 2. Ota API käyttöön Renderissä
+## 2. Ota palvelut käyttöön Renderissä
 
 1. Avaa [Render Dashboard](https://dashboard.render.com/), yhdistä GitHub-tili ja anna Renderille pääsy tähän repositorioon.
-2. Luo uusi **Blueprint** tästä repositoriosta. Repossa oleva `render.yaml` määrittää Dockerilla rakennettavan `shifty-api`-palvelun ja `/health`-tarkistuksen.
+2. Vie muutokset GitHubin `main`-haaraan ja luo uusi **Blueprint** tästä repositoriosta. `render.yaml` määrittää Dockerilla rakennettavan `shifty-api`-palvelun Frankfurtissa, `/health`-tarkistuksen sekä `shifty-frontend`-staattisen sivuston.
 3. Syötä Blueprintin pyytämään `DATABASE_URL`-kenttään Neonin yhteysmerkkijono. Syötä `GROQ_API_KEY` seuraavan vaiheen jälkeen tai heti, jos avain on jo luotu. `sync: false` -arvoja kysytään Blueprintin luonnissa; olemassa olevan palvelun arvoja muutetaan palvelun **Environment**-näkymässä.
-4. Varmista Environment-näkymässä: `ASPNETCORE_ENVIRONMENT=Production`, `DATABASE_URL`, vähintään 32-merkkinen Renderin generoima `JWT_SECRET` ja oikea `ALLOWED_ORIGINS`. Blueprintin origin on `https://hiltunenjuho.github.io`; muuta se, jos Pagesin osoite on eri.
-5. Tallenna muutokset ja käynnistä uusi deploy Renderin käyttöliittymän ohjeiden mukaan. Odota, että build ja health check onnistuvat.
-6. Kopioi palvelun todellinen julkinen HTTPS-osoite. Avaa selaimessa osoite, jonka perässä on `/health`: vastauksessa pitäisi näkyä `{"status":"ok"}`. Tämä osoite tarvitaan GitHub-asetukseen.
+4. Varmista API:n Environment-näkymässä: `ASPNETCORE_ENVIRONMENT=Production`, `DATABASE_URL`, vähintään 32-merkkinen Renderin generoima `JWT_SECRET` ja oikea `ALLOWED_ORIGINS`. Blueprint viittaa frontendin Render-osoitteeseen; frontendin `VITE_API_URL` viittaa API:n Render-osoitteeseen.
+5. Odota molempien palvelujen deployta. Avaa API:n julkinen HTTPS-osoite polulla `/health`: vastauksessa pitäisi näkyä `{"status":"ok"}`. Avaa myös frontendin Render-osoite ja tarkista kirjautuminen.
+6. Jos käytät omaa verkkotunnusta, lisää sen origin API:n `ALLOWED_ORIGINS`-asetukseen. Jos API-osoite muuttuu, varmista frontendin `VITE_API_URL` ja deployaa frontend uudelleen. Blueprint-viittaukset päivittyvät Blueprint-synkronoinnissa.
 
 Render generoi `JWT_SECRET`-arvon vain palvelimen käyttöön; sitä ei tarvitse kopioida GitHubiin. Älä korvaa sitä esimerkkisalaisuudella. Ilmainen palvelu voi nukahtaa, jolloin ensimmäinen pyyntö kestää tavallista kauemmin.
 
@@ -82,29 +82,27 @@ Groq-avain tarvitaan, jotta API voi pyytää ulkoiselta kielimallilta vuorosuunn
 
 1. Kirjaudu [Groq Consoleen](https://console.groq.com/), tarkista tilin käyttörajat ja mahdolliset laskutusasetukset.
 2. Avaa **API Keys**, luo erillinen avain tälle demolle ja kopioi se turvallisesti.
-3. Avaa Renderissä Shifty-API-palvelun **Environment**, lisää tai päivitä `GROQ_API_KEY` ja tallenna/deployaa palvelu uudelleen. Älä lisää avainta GitHub Actionsiin tai frontendin muuttujiin.
+3. Avaa Renderissä Shifty-API-palvelun **Environment**, lisää tai päivitä `GROQ_API_KEY` ja tallenna/deployaa palvelu uudelleen. Älä lisää avainta frontendin muuttujiin.
 4. Oletusmalli on `openai/gpt-oss-20b`. Varmista [Groqin malliluettelosta](https://console.groq.com/docs/models), että se on käytettävissä tililläsi. Jos ei, valitse palvelun kanssa yhteensopiva käytettävissä oleva malli ja aseta sen täsmällinen tunnus Renderin `GROQ_MODEL`-muuttujaan. Testaa, että se palauttaa sovelluksen edellyttämän JSON-muotoisen vastauksen.
 5. Kun frontend on julkaistu, kirjaudu esihenkilönä ja avaa **AI-suunnittelija**. Pyydä esimerkiksi kuvitteellista vuoroa myöhemmälle päivälle. Varmista, että saat vastauksen; jos saat ehdotuksen, tarkista se ja hyväksy vasta erikseen. Palveluntarjoajan virhe, aikakatkaisu tai käyttöraja näytetään virheenä.
 
 API lähettää Groqille käyttäjän kirjoittaman pyynnön sekä rajatun pseudonymisoidun tiedon osaamisista, vuoroista ja saatavuuksista. Älä kirjoita pyyntöön oikeita henkilötietoja tai luottamuksellista aineistoa. Lue myös [Groqin API-ohje](https://console.groq.com/docs/quickstart) ja [käyttörajoitukset](https://console.groq.com/docs/rate-limits).
 
-## 4. Julkaise käyttöliittymä GitHub Pagesiin
+## 4. Tarkista käyttöliittymän julkaisu Renderissä
 
-1. Varmista, että repositorio on GitHubissa ja tarvittavat muutokset ovat `main`-haarassa. Nykyinen Vite-asetus ja PWA käyttävät polkua `/shifty-demo/`; jos repositorion nimi muuttuu, päivitä nämä polut ennen julkaisua.
-2. Avaa repositorion **Settings → Pages** ja valitse **Build and deployment → Source → GitHub Actions**.
-3. Avaa **Settings → Secrets and variables → Actions → Variables** ja lisää repository variable `VITE_API_URL`, jonka arvona on Renderistä kopioitu API:n HTTPS-origin ilman loppuviivaa. Tämä ei ole salaisuus.
-4. Avaa **Actions → Publish Shifty to GitHub Pages** ja valitse **Run workflow**, tai työnnä muutokset `main`-haaraan. Workflow asentaa riippuvuudet, rakentaa frontendin ja API:n, ajaa selaintestit, PWA-testin sekä PostgreSQL-integraatiotestit ja julkaisee vasta onnistumisen jälkeen.
-5. Tarkista workflow'n tulokset ja Pagesin todellinen osoite. Avaa julkaistu sovellus, kirjaudu molemmilla demorooleilla ja tarkista verkkoselaimen toiminta. Jos muutit API-osoitteen, käynnistä frontendin build ja deploy uudelleen: `VITE_API_URL` sisällytetään buildiin.
+1. Avaa Blueprintin luoman `shifty-frontend`-palvelun deploy-loki ja varmista, että build onnistui. Render julkaisee uuden version, kun valittuun haaraan työnnetään muutoksia.
+2. Avaa Renderin ilmoittama frontend-osoite ja tarkista molempien demoroolien kirjautuminen. Lisää varmistettu osoite README:hen.
+3. Frontendin build ei automaattisesti aja lint- tai testikomentoja; ne ajetaan erikseen ennen demon hyväksymistä. Jos `VITE_API_URL` muuttuu, deployaa frontend uudelleen, sillä osoite sisällytetään buildiin.
 
-Ohje: [GitHub Pages: custom GitHub Actions workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+Ohje: [Render Static Sites](https://render.com/docs/static-sites).
 
 ## 5. Tarkista valmis demo
 
-1. Aja README:n lint-, build- ja testikomennot. Integraatiotestien PostgreSQL-lukitustesti edellyttää erillistä testitietokantaa; GitHub Actions luo sellaisen workflow'ta varten. Simuloitu AI-testipalvelu ei todista oikean Groq-yhteyden toimivuutta.
+1. Aja README:n lint-, build- ja testikomennot. Integraatiotestien PostgreSQL-lukitustesti edellyttää erillistä testitietokantaa. Simuloitu AI-testipalvelu ei todista oikean Groq-yhteyden toimivuutta.
 2. Testaa julkaistussa demossa esihenkilön kirjautuminen, vuoron luonti ja poissaolon ratkaisu myös silloin, kun sijaista ei löydy. Arvo demotilanne ja varmista, ettei arpominen itsessään muuta tietoja.
 3. Kirjaudu ulos ja työntekijänä sisään. Tarkista Ainon oman vuoron tehtävät ja työaikakirjaus sekä se, ettei toisen työntekijän vuoroa voi muuttaa. Huomaa, että roolien työtilat ovat erilliset.
 4. Tarkista molemmilla rooleilla opastuksen ohitus, uudelleenavaus ja istuntokohtainen muistaminen, molemmat kielet sekä mobiili- ja työpöytänäkymät.
-5. Tarkista oikea AI-yhteys vaiheen 3 mukaisesti, Pagesin ja Renderin lokit virhetilanteissa sekä README:n todelliset demo- ja lähdekoodilinkit. Päivitä tämän roadmapin tilat vasta tarkistusten jälkeen.
+5. Tarkista oikea AI-yhteys vaiheen 3 mukaisesti, Renderin lokit virhetilanteissa sekä README:n todelliset demo- ja lähdekoodilinkit. Päivitä tämän roadmapin tilat vasta tarkistusten jälkeen.
 
 ## Tunnetut rajaukset
 

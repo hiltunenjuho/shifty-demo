@@ -4,7 +4,7 @@ test('production app shell and install assets remain available offline', async (
   const manifestResponse = await request.get('manifest.webmanifest')
   expect(manifestResponse.ok()).toBeTruthy()
   const manifest = await manifestResponse.json() as { start_url: string; icons: Array<{ src: string; sizes: string; type: string }> }
-  expect(manifest.start_url).toBe('/shifty-demo/')
+  expect(manifest.start_url).toBe('/')
   for (const size of ['192x192', '512x512']) {
     const icon = manifest.icons.find(item => item.sizes === size && item.type === 'image/png')
     expect(icon).toBeDefined()

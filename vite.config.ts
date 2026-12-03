@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
-  base: '/shifty-demo/',
+  base: '/',
   server: {
     watch: { ignored: ['**/api/**'] },
   },
@@ -20,16 +20,16 @@ export default defineConfig({
         background_color: '#f5eee4',
         display: 'standalone',
         orientation: 'any',
-        start_url: '/shifty-demo/',
-        scope: '/shifty-demo/',
+        start_url: '/',
+        scope: '/',
         icons: [
-          { src: '/shifty-demo/shifty-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: '/shifty-demo/shifty-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: '/shifty-demo/shifty-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: '/shifty-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/shifty-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/shifty-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
-        navigateFallback: '/shifty-demo/index.html',
+        navigateFallback: '/index.html',
         runtimeCaching: [],
         cleanupOutdatedCaches: true,
       },

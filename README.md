@@ -8,7 +8,7 @@ Shifty on erästä työhakemusta varten rakennettu selainpohjainen minidemo. Sen
 
 ## Kokeile
 
-- **Demolinkki:** [hiltunenjuho.github.io/shifty-demo](https://hiltunenjuho.github.io/shifty-demo/) — julkaisu ja toimivuus on vielä varmistettava käyttöönoton jälkeen.
+- **Demolinkki:** lisätään Render-julkaisun jälkeen, kun osoite ja toimivuus on varmistettu.
 - **Lähdekoodi:** [github.com/hiltunenjuho/shifty-demo](https://github.com/hiltunenjuho/shifty-demo).
 
 | Rooli | Käyttäjätunnus | Salasana |
@@ -41,7 +41,7 @@ Esihenkilö voi myös tarkastella tiimiä ja kohteita, kirjata saatavuutta ja k�
 
 ## Käynnistä paikallisesti
 
-Tarvitset Node.js:n (CI käyttää versiota 22), npm:n ja .NET 10 SDK:n. Komennot suoritetaan projektin juuresta PowerShellissä.
+Tarvitset Node.js:n (Render-build käyttää versiota 22), npm:n ja .NET 10 SDK:n. Komennot suoritetaan projektin juuresta PowerShellissä.
 
 1. Asenna riippuvuudet: `npm ci`.
 2. Käynnistä API ensimmäisessä terminaalissa:
@@ -52,7 +52,7 @@ Tarvitset Node.js:n (CI käyttää versiota 22), npm:n ja .NET 10 SDK:n. Komenno
    ```
 
 3. Käynnistä käyttöliittymä toisessa terminaalissa: `npm run dev`.
-4. Avaa Viten ilmoittama osoite, normaalisti [localhost:5173/shifty-demo/](http://localhost:5173/shifty-demo/).
+4. Avaa Viten ilmoittama osoite, normaalisti [localhost:5173](http://localhost:5173/).
 
 Paikallinen Development-API käyttää oletuksena muistissa olevaa tietokantaa; tiedot katoavat API:n uudelleenkäynnistyksessä. Se ei tarvitse tietokantaa eikä salaisuuksia ydintoimintoihin. AI vaatii kuitenkin `GROQ_API_KEY`-ympäristömuuttujan API-prosessille ja toimivan palveluntarjoajayhteyden. Käytä vain kuvitteellisia tietoja. Tuotantoon tarvitaan PostgreSQL ja erillinen JWT-salaisuus; katso [ROADMAP](ROADMAP.md).
 

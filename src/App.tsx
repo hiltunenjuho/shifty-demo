@@ -1452,7 +1452,7 @@ function NerdContent({ language }: { language: Language }) {
     ['Vuorosäännöt', 'Palvelin tarkistaa osaamiset, saatavuuden ja päällekkäisyydet ennen tallennusta.'],
     ['AI-avustin', 'Palvelinpuolinen OpenAI-yhteensopiva LLM-kutsu · avain ympäristömuuttujassa · ehdotukset vaativat hyväksynnän.'],
     ['PWA ja offline', 'Vite PWA · Workbox shell-cache · paikalliset, näkyvästi synkronoimattomat vuoroluonnokset. API-vastauksia ei tallenneta välimuistiin.'],
-    ['Julkaisu', 'GitHub Pages + Actions · Render API · Neon Postgres · GitHub Pages base path /shifty-demo/.'],
+    ['Julkaisu', 'Render frontend ja API · Neon Postgres.'],
     ['Tietoturva', 'PBKDF2-SHA256-salasanatiivisteet · käyttöoikeustarkistukset · työtilakohtainen kyselyrajautus · erilliset tilapäiset demotyötilat.'],
     ['Testaus', 'ESLint · TypeScript strict · Playwright · oikean API:n ja PostgreSQL:n integraatiotestit.'],
   ] : [
@@ -1462,7 +1462,7 @@ function NerdContent({ language }: { language: Language }) {
     ['Scheduling rules', 'The API validates skills, availability and overlapping shifts before saving.'],
     ['AI helper', 'Server-side OpenAI-compatible LLM call · key in an environment secret · suggestions require approval.'],
     ['PWA & offline', 'Vite PWA · Workbox app-shell cache · local, visibly unsynced shift drafts. API responses are never cached.'],
-    ['Hosting', 'GitHub Pages + Actions · Render API · Neon Postgres · GitHub Pages base path /shifty-demo/.'],
+    ['Hosting', 'Render frontend and API · Neon Postgres.'],
     ['Security', 'PBKDF2-SHA256 password hashes · authorization policies · workspace-scoped queries · isolated temporary demo workspaces.'],
     ['Quality', 'ESLint · strict TypeScript · Playwright · real API and PostgreSQL integration tests.'],
   ]

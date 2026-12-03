@@ -3,6 +3,7 @@ services:
     name: shifty-api
     runtime: docker
     plan: free
+    region: frankfurt
     dockerfilePath: ./api/Dockerfile
     dockerContext: .
     healthCheckPath: /health
@@ -16,4 +17,26 @@ services:
       - key: GROQ_API_KEY
         sync: false
       - key: ALLOWED_ORIGINS
-        value: https://hiltunenjuho.github.io
+        fromService:
+          type: web
+          name: shifty-frontend
+          envVarKey: RENDER_EXTERNAL_URL
+  - type: web
+    name: shifty-frontend
+    runtime: static
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
+      - key: VITE_API_URL
+        fromService:
+          type: web
+          name: shifty-api
+          envVarKey: RENDER_EXTERNAL_URL
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
