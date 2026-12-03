@@ -160,6 +160,39 @@ public static class AuthEndpoints
             });
         }).RequireAuthorization();
 
+        app.MapPost("/api/demo/switch-role", async (
+            ClaimsPrincipal principal, ShiftyDbContext db, IConfiguration configuration, CancellationToken cancellationToken) =>
+        {
+            if (!ApiHelpers.IsGuest(principal))
+                return Results.Forbid();
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var workspace = await db.Workspaces.SingleAsync(item => item.Id == workspaceId, cancellationToken);
+            var userId = Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var current = await db.Users.SingleAsync(item => item.Id == userId, cancellationToken);
+            var switchToWorker = principal.IsInRole("Manager");
+            var worker = switchToWorker
+                ? await db.Workers.SingleAsync(item => item.WorkspaceId == workspaceId &&
+                    item.Name == SeedData.DemoWorkerName, cancellationToken)
+                : null;
+            var roleUser = new AppUser
+            {
+                Id = current.Id,
+                WorkspaceId = workspaceId,
+                Username = current.Username,
+                PasswordHash = current.PasswordHash,
+                Role = switchToWorker ? "Worker" : "Manager",
+                WorkerId = worker?.Id,
+                CreatedAt = current.CreatedAt,
+            };
+            return Results.Ok(new AuthResponse(
+                ApiHelpers.CreateToken(roleUser, workspace.Name, configuration),
+                current.Username,
+                roleUser.Role,
+                workspace.Name,
+                true,
+                roleUser.WorkerId));
+        }).RequireAuthorization();
+
         app.MapPost("/api/team/invites", async (
             ClaimsPrincipal principal,
             ShiftyDbContext db,

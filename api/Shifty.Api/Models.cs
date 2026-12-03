@@ -130,3 +130,9 @@ public sealed record AssistantRequest(string Message);
 public sealed record AssistantSuggestion(Guid WorkerId, Guid SiteId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Reason);
 public sealed record AssistantApplyRequest(AssistantSuggestion[] Suggestions);
 public sealed record AssistantResponse(string Reply, IReadOnlyList<AssistantSuggestion> Suggestions, bool RequiresApproval);
+public sealed record AssistantScenarioRequest(
+    string ScenarioId, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt);
+public sealed record AssistantScenarioResult(
+    string Action, Guid? ShiftId, Guid SiteId, Guid WorkerId,
+    DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Reason, bool UsedFallback);
+public sealed record WorkerRequestEntry(string Type, Guid? ShiftId, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, string Note);

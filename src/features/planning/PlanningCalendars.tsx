@@ -49,8 +49,8 @@ export function PlanningCalendars({ language, shifts, sites, workers, availabili
   return <section className="planning-calendar panel">
     <div className="calendar-toolbar">
       <div className="calendar-view-switch" role="group" aria-label={language === 'fi' ? 'Kalenterinäkymä' : 'Calendar view'}>
-        <button className={view === 'site' ? 'active' : ''} onClick={() => setView('site')}><MapPin size={15} />{language === 'fi' ? 'Kohdekalenterit' : 'Site calendars'}</button>
-        <button className={view === 'worker' ? 'active' : ''} onClick={() => setView('worker')}><Users size={15} />{language === 'fi' ? 'Työntekijäkalenterit' : 'Worker calendars'}</button>
+        <button className={view === 'site' ? 'active' : ''} onClick={() => setView('site')} title={language === 'fi' ? 'Ryhmittelee oikeat vuorot siivouskohteen mukaan' : 'Group real shifts by cleaning site'}><MapPin size={15} />{language === 'fi' ? 'Kohdekalenterit' : 'Site calendars'}</button>
+        <button className={view === 'worker' ? 'active' : ''} onClick={() => setView('worker')} title={language === 'fi' ? 'Ryhmittelee vuorot työntekijän mukaan ja näyttää viikkotunnit' : 'Group shifts by worker and show weekly hours'}><Users size={15} />{language === 'fi' ? 'Työntekijäkalenterit' : 'Worker calendars'}</button>
       </div>
       <div className="calendar-week-picker">
         <button className="quiet-icon" onClick={() => moveWeek(-1)} aria-label={language === 'fi' ? 'Edellinen viikko' : 'Previous week'}><ChevronLeft size={17} /></button>
@@ -68,7 +68,7 @@ export function PlanningCalendars({ language, shifts, sites, workers, availabili
           <span>{formatDay(day.toISOString(), language, { weekday: 'short' })}</span><b>{formatDay(day.toISOString(), language, { day: 'numeric' })}</b>
         </div>)}
         {rows.map(row => <CalendarRow
-          key={row.id} row={row} view={view} days={days} shifts={visibleShifts}
+          key={row.id} row={row} view={view} days={days} shifts={visibleShifts} language={language}
           onShift={onShift}
         />)}
       </div>
@@ -91,11 +91,12 @@ export function PlanningCalendars({ language, shifts, sites, workers, availabili
   </section>
 }
 
-function CalendarRow({ row, view, days, shifts, onShift }: {
+function CalendarRow({ row, view, days, shifts, language, onShift }: {
   row: { id: string; name: string; detail: string }
   view: 'site' | 'worker'
   days: Date[]
   shifts: Shift[]
+  language: Language
   onShift: (shift: Shift) => void
 }) {
   return <>
@@ -109,7 +110,9 @@ function CalendarRow({ row, view, days, shifts, onShift }: {
         {dayShifts.map(shift => <button
           className={`calendar-shift status-${shift.status}`} key={shift.id}
           onClick={() => onShift(shift)}
-          title={`${shift.siteName}: ${shift.workerName}`}
+          title={language === 'fi'
+            ? `Avaa ${shift.siteName}, ${shift.workerName}. Esihenkilö voi muokata vuoroa tästä.`
+            : `Open ${shift.siteName}, ${shift.workerName}. Managers can edit the shift here.`}
         >
           <b>{formatTime(shift.startsAt)}–{formatTime(shift.endsAt)}</b>
           <span>{view === 'site' ? shift.workerName : shift.siteName}</span>

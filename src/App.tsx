@@ -16,15 +16,12 @@ import {
 } from './i18n'
 import { ScenarioPanel, type ScenarioAiProposal } from './features/scenarios/ScenarioPanel'
 import {
-  createScenarioState, evaluateScenario, findScenarioTarget, getScenario,
+  createScenarioState, evaluateScenario, findScenarioTarget,
   type ScenarioId, type ScenarioState,
 } from './features/scenarios/catalog'
-import { ScenarioSolution } from './features/planning/ScenarioSolution'
 import { AinoView } from './features/worker/AinoView'
 import { PlanningCalendars } from './features/planning/PlanningCalendars'
 import { WorkerDecisionData } from './features/planning/WorkerDecisionData'
-import { workerFitsSkill, workerHasOverlap, workerIsAvailable } from './features/planning/planningData'
-
 type Tab = 'scenario' | 'solution' | 'aino' | 'overview' | 'schedule' | 'team' | 'insights' | 'assistant' | 'activity' | 'inbox'
 type Modal = 'shift' | 'worker' | 'site' | 'about' | 'nerds' | 'availability' | 'invite' | 'reset' | null
 type PendingShift = {
@@ -47,27 +44,25 @@ const projectLinks = [
   { label: 'Knowdium', href: 'https://hiltunenjuho.github.io/knowdium/' },
 ]
 
-function tutorialSteps(manager: boolean, language: Language): Array<{ tab: Tab; title: string; text: string }> {
+type TutorialDefinition = { tab: Tab; selector: string; title: string; text: string }
+
+function tutorialSteps(manager: boolean, language: Language): TutorialDefinition[] {
   if (language === 'fi')
     return manager ? [
-      { tab: 'schedule', title: 'Valitse kalenterinäkymä', text: 'Vaihda Kohdekalenterien ja Työntekijäkalenterien välillä. Yhdessä viikkonäkymässä näet vuorot, työntekijöiden tunnit ja kuorman.' },
-      { tab: 'schedule', title: 'Luo tai muokkaa vuoro', text: 'Valitse vuoro tai Luo vuoro. Päätöksentekodata näyttää vuoron ajan, osaamisen, saatavuuden, päällekkäisyydet sekä viikkotunnit jokaiselle työntekijälle.' },
-      { tab: 'solution', title: 'Valitse tarkistettu sijainen', text: 'Sijaisvalinnassa samat tiedot pysyvät näkyvissä. Valitse ehdokas, jonka osaaminen, saatavuus ja päällekkäisyystarkistus täyttyvät.' },
-      { tab: 'aino', title: 'Tarkista roolinäkymä', text: 'Esihenkilön ja Työntekijän roolit ovat erillisiä käyttönäkymiä. Ainon näkymä näyttää vain hänen vuoronsa ja tehtävänsä.' },
+      { tab: 'scenario', selector: 'scenario-start', title: 'Valitse poikkeustilanne', text: 'Aloittaa harjoituksen ja avaa varsinaisen vuorosuunnittelukalenterin.' },
+      { tab: 'schedule', selector: 'calendar-tab', title: 'Avaa oikea vuorokalenteri', text: 'Näyttää saman kalenterin, jossa skenaario ratkaistaan käsin tai AI-agentilla.' },
+      { tab: 'schedule', selector: 'new-shift', title: 'Luo vuoro', text: 'Avaa tarkistetun vuoroluonnoksen. Valitse kohde, työntekijä ja aika, niin ristiriidat näkyvät heti.' },
     ] : [
-      { tab: 'aino', title: 'Aino Laineen rooli', text: 'Toimit työntekijänä Aino Laineena. Näet vain oman seuraavan vuorosi ja kohteen tehtävät.' },
-      { tab: 'aino', title: 'Tee vuoro', text: 'Aloita ja päätä vuoro sekä merkitse tehtävät valmiiksi. Muut suunnittelun toiminnot kuuluvat esihenkilölle.' },
-      { tab: 'schedule', title: 'Tarkista viikkokalenteri', text: 'Kalenterissa voit tarkastella yhteistä viikkonäkymää ilman, että sinun tarvitsee muokata muiden vuoroja.' },
+      { tab: 'aino', selector: 'aino-main', title: 'Oma työpäivä', text: 'Näet vain omat vuorosi, tehtävälistasi ja työajan kirjauksen.' },
+      { tab: 'aino', selector: 'aino-request', title: 'Lähetä pyyntö', text: 'Pyydä vuoronvaihtoa, vapaapäivää tai poissaoloa ilman, että muiden työntekijöiden tiedot näkyvät.' },
     ]
   return manager ? [
-    { tab: 'schedule', title: 'Choose a calendar', text: 'Switch between Site calendars and Worker calendars. One weekly view shows shifts, hours and workload.' },
-    { tab: 'schedule', title: 'Create or edit a shift', text: 'Open a shift or choose New shift. Decision data keeps weekly hours, skills, availability and overlaps visible for every worker.' },
-    { tab: 'solution', title: 'Choose checked cover', text: 'The replacement view keeps the same information visible, so you can choose someone who meets every check.' },
-    { tab: 'aino', title: 'Check the worker role', text: 'Manager and Worker are distinct views. Aino’s view shows only her shifts and tasks.' },
+    { tab: 'scenario', selector: 'scenario-start', title: 'Choose an exception', text: 'Starts the exercise in the actual scheduling calendar.' },
+    { tab: 'schedule', selector: 'calendar-tab', title: 'Open the real calendar', text: 'Shows the same calendar where you solve the scenario manually or with the AI agent.' },
+    { tab: 'schedule', selector: 'new-shift', title: 'Create a shift', text: 'Opens the checked shift form. Choose a site, worker and time to see conflicts immediately.' },
   ] : [
-    { tab: 'aino', title: 'Aino Laine’s role', text: 'You are Aino Laine in this demo. You only see your next shift and its tasks.' },
-    { tab: 'aino', title: 'Complete the shift', text: 'Clock in, finish the shift and mark tasks complete. Planning stays with the manager.' },
-    { tab: 'schedule', title: 'Review the weekly calendar', text: 'Use the shared weekly view without editing anyone else’s shifts.' },
+    { tab: 'aino', selector: 'aino-main', title: 'Your own workday', text: 'Only your own shifts, checklist and time entry are shown here.' },
+    { tab: 'aino', selector: 'aino-request', title: 'Send a request', text: 'Request a shift swap, leave or absence without seeing other workers’ information.' },
   ]
 }
 
@@ -259,10 +254,17 @@ function App() {
     setLoading(true)
     setError('')
     try {
+      const workerRole = authRef.current?.role === 'Worker'
       const [nextWorkers, nextSites, nextShifts, nextSummary, nextAvailability, nextNotifications, nextActivity, nextAnalytics] =
         await Promise.all([
-          api.workers(token), api.sites(token), api.shifts(token), api.summary(token),
-          api.availability(token), api.notifications(token), api.activity(token), api.analytics(token),
+          api.workers(token),
+          api.sites(token),
+          api.shifts(token),
+          workerRole ? Promise.resolve(null) : api.summary(token),
+          api.availability(token),
+          workerRole ? Promise.resolve([]) : api.notifications(token),
+          workerRole ? Promise.resolve([]) : api.activity(token),
+          workerRole ? Promise.resolve(null) : api.analytics(token),
         ])
       if (authRef.current?.token !== token)
         return
@@ -745,77 +747,33 @@ function App() {
     selectTab(mode === 'game' ? (scenario ? 'solution' : 'scenario') : 'schedule')
   }
 
-  function scenarioAiTime(target: Shift | undefined, id: ScenarioId) {
-    if (id === 'linden-reschedule' && target) {
-      const startsAt = new Date(target.startsAt)
-      startsAt.setHours(18, 0, 0, 0)
-      const endsAt = new Date(startsAt)
-      endsAt.setHours(20, 0, 0, 0)
-      return { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() }
-    }
-    if (id === 'mosaic-extra') {
-      const startsAt = new Date()
-      startsAt.setDate(startsAt.getDate() + 1)
-      startsAt.setHours(9, 0, 0, 0)
-      const endsAt = new Date(startsAt)
-      endsAt.setHours(11, 0, 0, 0)
-      return { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() }
-    }
-    if (!target)
-      return null
-    return { startsAt: target.startsAt, endsAt: target.endsAt }
-  }
-
   async function requestScenarioAi() {
     if (!auth || !scenario)
       return
-    const definition = getScenario(scenario.id)
-    const target = findScenarioTarget(scenario.id, shifts)
-    const fixedTime = scenarioAiTime(target, scenario.id)
-    const site = sites.find(item => item.name === definition.siteName)
-    if (!fixedTime || !site) {
-      setScenarioAiError(language === 'fi'
-        ? 'Skenaarion kohdevuoroa ei löytynyt. Ratkaise tilanne kalenterista.'
-        : 'The scenario target could not be found. Solve it directly in the calendar.')
-      return
-    }
-
     setScenarioAiLoading(true)
     setScenarioAiError('')
     setScenarioAiProposal(null)
-    const prompt = language === 'fi'
-      ? `Ehdota täsmälleen yksi työntekijä seuraavaan skenaarioon. Tavoite: ${definition.objective.fi}. Kohde: ${definition.siteName}. Pakollinen osaaminen: ${definition.requiredSkill}. Aika: ${fixedTime.startsAt}–${fixedTime.endsAt}. Anna yksi käytännöllinen vuoroehdotus ja lyhyt perustelu. Valitse mahdollisimman tasapainoinen saatavilla oleva työntekijä, jolla ei ole päällekkäisyyksiä.`
-      : `Suggest exactly one worker for this scenario. Objective: ${definition.objective.en}. Site: ${definition.siteName}. Required skill: ${definition.requiredSkill}. Time: ${fixedTime.startsAt}–${fixedTime.endsAt}. Return one practical shift suggestion and a short reason. Choose an available worker with no overlap and the fairest current workload.`
     try {
-      const result = await api.plan(auth.token, prompt)
-      const candidate = result.suggestions
-        .map(suggestion => {
-          const startsAt = fixedTime.startsAt
-          const endsAt = fixedTime.endsAt
-          const worker = workers.find(item => item.id === suggestion.workerId)
-          const ignoredShiftId = scenario.id === 'mosaic-extra' ? undefined : target?.id
-          const valid = worker && workerFitsSkill(worker, [definition.requiredSkill]) &&
-            !(scenario.id === 'aino-absence' && worker.id === target?.workerId) &&
-            workerIsAvailable(worker.id, new Date(startsAt), new Date(endsAt), availability) &&
-            !workerHasOverlap(worker.id, new Date(startsAt), new Date(endsAt), shifts, ignoredShiftId)
-          return valid ? { ...suggestion, startsAt, endsAt, siteId: site.id } : null
-        })
-        .find(Boolean)
-      if (!candidate)
-        throw new Error(language === 'fi'
-          ? 'AI:n ehdotus ei täyttänyt skenaarion ehtoja. Voit yrittää uudelleen tai ratkaista tilanteen kalenterissa.'
-          : 'The AI proposal did not meet the scenario rules. Try again or solve it in the calendar.')
-
-      setScenarioAiProposal({
-        action: scenario.id === 'aino-absence' ? 'reassign-shift' : scenario.id === 'mosaic-extra' ? 'create-shift' : 'move-shift',
-        suggestion: candidate,
-        shiftId: target?.id,
-        siteId: site.id,
-        workerId: candidate.workerId,
-        startsAt: fixedTime.startsAt,
-        endsAt: fixedTime.endsAt,
-        reason: candidate.reason || result.reply,
-      })
+      const target = findScenarioTarget(scenario.id, shifts)
+      const start = scenario.id === 'mosaic-extra' ? new Date() :
+        target ? new Date(target.startsAt) : null
+      if (scenario.id !== 'aino-absence' && !start)
+        throw new Error(language === 'fi' ? 'Kohdevuoroa ei löytynyt.' : 'The target shift was not found.')
+      if (start && scenario.id === 'mosaic-extra') {
+        start.setDate(start.getDate() + 1)
+        start.setHours(9, 0, 0, 0)
+      } else if (start) {
+        start.setHours(18, 0, 0, 0)
+      }
+      const end = start ? new Date(start) : null
+      end?.setHours(scenario.id === 'mosaic-extra' ? 11 : 20, 0, 0, 0)
+      const result = await api.solveScenario(
+        auth.token, scenario.id, start?.toISOString(), end?.toISOString(),
+      )
+      await refresh(auth.token, auth.username)
+      setNotice(language === 'fi'
+        ? `Tilanne ratkaistiin ja kalenteri päivitettiin. ${result.usedFallback ? 'Ratkaisu tarkistettiin sääntömoottorilla.' : 'AI:n valinta validoitiin palvelimella.'}`
+        : `The situation is solved and the calendar is updated. ${result.usedFallback ? 'The solution was checked by the rule engine.' : 'The AI choice was validated by the server.'}`)
     } catch (reason) {
       setScenarioAiError(reason instanceof Error ? reason.message : (language === 'fi'
         ? 'AI-ratkaisua ei voitu hakea. Voit ratkaista tilanteen suoraan kalenterissa.'
@@ -859,23 +817,51 @@ function App() {
     }
   }
 
+  async function switchDemoRole() {
+    if (!auth?.isDemo)
+      return
+    setError('')
+    try {
+      const next = await api.switchDemoRole(auth.token)
+      sessionStorage.setItem('shifty-session', JSON.stringify(next))
+      setAuth(next)
+      setTab(next.role === 'Worker' ? 'aino' : (scenario ? 'solution' : 'scenario'))
+      setTutorialStep(null)
+      setMenuOpen(false)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not switch demo role.')
+    }
+  }
+
+  async function sendWorkerRequest(value: {
+    type: 'shift-swap' | 'leave'
+    shiftId: string | null
+    startsAt: string | null
+    endsAt: string | null
+    note: string
+  }) {
+    if (!auth)
+      return
+    setError('')
+    await api.workerRequest(auth.token, value)
+    setNotice(language === 'fi'
+      ? 'Pyyntö lähetettiin esihenkilölle. Kalenteri ei muuttunut vielä.'
+      : 'The request was sent to your manager. The calendar has not changed yet.')
+  }
+
   const tutorial = tutorialSteps(manager, language)
 
   const mainTabs: Array<{ id: Tab; label: string }> = manager
     ? workspaceMode === 'game' ? [
       { id: 'scenario', label: language === 'fi' ? 'Skenaariot' : 'Scenarios' },
-      { id: 'solution', label: language === 'fi' ? 'Ratkaisu' : 'Solution' },
       { id: 'schedule', label: language === 'fi' ? 'Kalenterit' : 'Calendars' },
-      { id: 'aino', label: 'Aino' },
     ] : [
       { id: 'schedule', label: language === 'fi' ? 'Kalenterit' : 'Calendars' },
       { id: 'overview', label: language === 'fi' ? 'Tänään' : 'Today' },
       { id: 'team', label: language === 'fi' ? 'Tiimi' : 'Team' },
       { id: 'insights', label: language === 'fi' ? 'Yhteenveto' : 'Insights' },
-      { id: 'aino', label: 'Aino' },
     ] : [
     { id: 'aino', label: 'Aino' },
-    { id: 'schedule', label: language === 'fi' ? 'Kalenteri' : 'Calendar' },
   ]
   const extraTabs: Array<{ id: Tab; label: string; icon: typeof CalendarDays }> = [
     { id: 'schedule', label: t('schedule'), icon: CalendarDays },
@@ -893,7 +879,15 @@ function App() {
         </a>
         {auth && <nav className="top-tabs" aria-label={language === 'fi' ? 'Päänavigaatio' : 'Main navigation'}>
           {mainTabs.map(item => (
-            <button key={item.id} className={`top-tab ${tab === item.id ? 'active' : ''}`} onClick={() => selectTab(item.id)}>
+            <button
+              key={item.id}
+              className={`top-tab ${tab === item.id ? 'active' : ''}`}
+              onClick={() => selectTab(item.id)}
+              data-tutorial={item.id === 'schedule' ? 'calendar-tab' : undefined}
+              title={item.id === 'schedule'
+                ? (language === 'fi' ? 'Avaa oikea vuorosuunnittelukalenteri' : 'Open the real shift planning calendar')
+                : item.label}
+            >
               {item.label}
             </button>
           ))}
@@ -920,13 +914,14 @@ function App() {
             {menuOpen && <div className="dropdown-menu">
               <div className="dropdown-heading">{manager ? t('manager') : `${t('worker')} · Aino Laine`}</div>
               {mainTabs.map(item => <button key={item.id} onClick={() => selectTab(item.id)}>{item.label}</button>)}
-              <div className="menu-separator" />
-              <div className="dropdown-heading">{language === 'fi' ? 'Lisätilat' : 'More demo views'}</div>
-              {extraTabs.map(item => <button key={item.id} onClick={() => selectTab(item.id)}><item.icon size={16} />{item.label}</button>)}
-              <div className="menu-separator" />
-              {manager && <button onClick={() => selectTab('assistant')}><Sparkles size={16} />{t('assistant')}</button>}
-              <button onClick={() => selectTab('inbox')}><Bell size={16} />{t('notifications')} {unreadCount > 0 && <span className="menu-count">{unreadCount}</span>}</button>
-              <button onClick={() => selectTab('activity')}><Activity size={16} />{t('activity')}</button>
+              {manager && <>
+                <div className="menu-separator" />
+                <div className="dropdown-heading">{language === 'fi' ? 'Lisätilat' : 'More demo views'}</div>
+                {extraTabs.map(item => <button key={item.id} onClick={() => selectTab(item.id)}><item.icon size={16} />{item.label}</button>)}
+                <button onClick={() => selectTab('assistant')}><Sparkles size={16} />{t('assistant')}</button>
+                <button onClick={() => selectTab('inbox')}><Bell size={16} />{t('notifications')} {unreadCount > 0 && <span className="menu-count">{unreadCount}</span>}</button>
+                <button onClick={() => selectTab('activity')}><Activity size={16} />{t('activity')}</button>
+              </>}
               <button onClick={() => { setModal('about'); setMenuOpen(false) }}><CircleHelp size={16} />{t('info')}</button>
               <div className="menu-separator" />
               <div className="dropdown-heading">{language === 'fi' ? 'Kehittäjän linkit' : 'Developer links'}</div>
@@ -934,7 +929,7 @@ function App() {
               {projectLinks.map(link => <a key={link.label} href={link.href} target="_blank" rel="noreferrer"><ExternalLink size={15} />{link.label}</a>)}
               {auth && <>
                 <div className="menu-separator" />
-                <button onClick={() => { setWorkspaceMode('game'); setTab('scenario'); setTutorialStep(0); setMenuOpen(false) }}><CircleHelp size={16} />{language === 'fi' ? 'Avaa opastus' : 'Open tutorial'}</button>
+                <button onClick={() => { setWorkspaceMode(manager ? 'game' : 'planning'); setTab(manager ? 'scenario' : 'aino'); setTutorialStep(0); setMenuOpen(false) }}><CircleHelp size={16} />{language === 'fi' ? 'Avaa opastus' : 'Open tutorial'}</button>
                 {manager && (auth.isDemo || auth.username === 'demo') && <button onClick={() => { setModal('reset'); setMenuOpen(false) }}><RotateCcw size={16} />{t('resetDemo')}</button>}
                 <button onClick={signOut}><DoorOpen size={16} />{t('signout')}</button>
               </>}
@@ -1011,23 +1006,26 @@ function App() {
 
             {loading && <div className="loading-inline"><span className="spinner" />{t('loading')}</div>}
             <div className={manager && auth.isDemo && workspaceMode === 'game' ? `workspace-body game-mode-layout ${scenario ? 'has-scenario' : 'scenario-selection'}` : 'workspace-body'}>
-            {manager && auth.isDemo && workspaceMode === 'game' && (scenario || tab === 'scenario' || tab === 'solution' || tab === 'schedule' || tab === 'aino') && <ScenarioPanel
+            {manager && auth.isDemo && workspaceMode === 'game' && (scenario || tab === 'scenario' || tab === 'solution' || tab === 'schedule') && <ScenarioPanel
               language={language} shifts={upcoming} sites={sites} workers={workers} availability={availability} state={scenario}
               onSelect={startScenario} onSolve={solveScenario} onCalendar={() => selectTab('schedule')}
-              onAino={() => selectTab('aino')} onReset={resetScenario}
+              onAino={() => void switchDemoRole()} onReset={resetScenario}
               onAskAi={() => void requestScenarioAi()} onAcceptAi={() => void acceptScenarioAi()}
               aiProposal={scenarioAiProposal} aiLoading={scenarioAiLoading} aiError={scenarioAiError}
             />}
             <div className="workspace-body-content">
-            {(tab === 'scenario' || tab === 'solution') && manager && scenario && <ScenarioSolution
-              language={language} state={scenario} shifts={upcoming} workers={workers} availability={availability}
-              pendingCover={pendingCover} onCreate={() => { setEditingShift(null); setModal('shift') }}
-              onAbsence={reportAbsence} onEdit={shift => { setEditingShift(shift); setModal('shift') }}
-              onCover={chooseCover} onDismissCover={() => setPendingCover(null)} onAllShifts={() => selectTab('schedule')}
+            {(tab === 'scenario' || tab === 'solution') && manager && scenario && <Schedule
+              shifts={upcoming} sites={sites} availability={availability} language={language} t={t} onShift={() => { setEditingShift(null); setModal('shift') }}
+              onAbsence={reportAbsence} onClock={clockShift} onChecklist={toggleChecklist}
+              onEdit={shift => { setEditingShift(shift); setModal('shift') }} onCancelShift={cancelShift}
+              pendingCover={pendingCover} onCover={chooseCover} onDismissCover={() => setPendingCover(null)}
+              manager={manager} workerId={auth.workerId} workers={workers} isOnline={isOnline} syncingDrafts={syncingDrafts}
+              onRetryDrafts={() => setSyncVersion(version => version + 1)} onRemoveDraft={removeDraft}
             />}
             {tab === 'aino' && <AinoView
               language={language} shifts={upcoming} workerName="Aino Laine"
-              onClock={clockShift} onChecklist={toggleChecklist} onManager={() => selectTab(manager ? 'solution' : 'aino')}
+              onClock={clockShift} onChecklist={toggleChecklist} onManager={() => void switchDemoRole()}
+              onRequest={sendWorkerRequest} canSwitchRole={auth.isDemo}
             />}
             {tab === 'overview' && <Overview
               summary={summary} upcoming={upcoming.filter(shift => shift.status !== 'completed' && (shift.status === 'in-progress' || new Date(shift.startsAt).getTime() >= Date.now()))} workers={workers} availability={availability} language={language} t={t}
@@ -1081,21 +1079,27 @@ function App() {
         {modal === 'invite' && <InviteContent code={sessionStorage.getItem('shifty-invite-code') || ''} t={t} />}
         {modal === 'reset' && <button className="danger-button" onClick={() => void resetDemo()}><RotateCcw size={16} />{t('resetDemo')}</button>}
       </ModalShell>}
-      {auth && tutorialStep !== null && <ModalShell title={language === 'fi' ? 'Shiftyn opastus' : 'Shifty tutorial'} closeLabel={language === 'fi' ? 'Ohita opastus' : 'Skip tutorial'} onClose={finishTutorial}>
-        <div className="tutorial-content">
-          <p>{language === 'fi' ? `Vaihe ${tutorialStep + 1} / ${tutorial.length}` : `Step ${tutorialStep + 1} / ${tutorial.length}`}</p>
-          <h3>{tutorial[tutorialStep].title}</h3>
-          <p>{tutorial[tutorialStep].text}</p>
-          <div className="button-row">
-            <button className="outline-button" onClick={finishTutorial}>{language === 'fi' ? 'Ohita' : 'Skip'}</button>
-            {tutorialStep > 0 && <button className="outline-button" onClick={() => { setTutorialStep(tutorialStep - 1); setTab(tutorial[tutorialStep - 1].tab) }}>{language === 'fi' ? 'Edellinen' : 'Back'}</button>}
-            <button className="primary-button" onClick={() => {
-              if (tutorialStep === tutorial.length - 1) finishTutorial()
-              else { setTutorialStep(tutorialStep + 1); setTab(tutorial[tutorialStep + 1].tab) }
-            }}>{tutorialStep === tutorial.length - 1 ? t('done') : language === 'fi' ? 'Seuraava' : 'Next'}</button>
-          </div>
-        </div>
-      </ModalShell>}
+      {auth && tutorialStep !== null && <SpotlightTutorial
+        step={tutorial[tutorialStep]}
+        index={tutorialStep}
+        total={tutorial.length}
+        language={language}
+        onBack={() => {
+          const next = tutorialStep - 1
+          setTab(tutorial[next].tab)
+          setTutorialStep(next)
+        }}
+        onNext={() => {
+          if (tutorialStep === tutorial.length - 1) {
+            finishTutorial()
+            return
+          }
+          const next = tutorialStep + 1
+          setTab(tutorial[next].tab)
+          setTutorialStep(next)
+        }}
+        onClose={finishTutorial}
+      />}
       {showAuthOverlay && <div className="auth-loading-backdrop">
         <section
           ref={authLoadingDialogRef}
@@ -1132,6 +1136,82 @@ function App() {
       setAuthLoading(false)
     }
   }
+}
+
+function SpotlightTutorial({
+  step, index, total, language, onBack, onNext, onClose,
+}: {
+  step: TutorialDefinition
+  index: number
+  total: number
+  language: Language
+  onBack: () => void
+  onNext: () => void
+  onClose: () => void
+}) {
+  const [targetRect, setTargetRect] = useState<DOMRect | null>(null)
+
+  useEffect(() => {
+    let target: HTMLElement | null = null
+    const updateTarget = () => {
+      const nextTarget = document.querySelector<HTMLElement>(`[data-tutorial="${step.selector}"]`)
+      if (!nextTarget)
+        return
+      target?.classList.remove('tutorial-target')
+      target = nextTarget
+      target.classList.add('tutorial-target')
+      setTargetRect(target.getBoundingClientRect())
+    }
+    const timer = window.setTimeout(() => {
+      document.querySelector<HTMLElement>(`[data-tutorial="${step.selector}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      updateTarget()
+    }, 80)
+    window.addEventListener('resize', updateTarget)
+    window.addEventListener('scroll', updateTarget, true)
+    updateTarget()
+    return () => {
+      window.clearTimeout(timer)
+      target?.classList.remove('tutorial-target')
+      window.removeEventListener('resize', updateTarget)
+      window.removeEventListener('scroll', updateTarget, true)
+    }
+  }, [step.selector])
+
+  const popoverLeft = targetRect
+    ? Math.min(Math.max(16, targetRect.left), window.innerWidth - 356)
+    : 16
+  const roomBelow = targetRect ? window.innerHeight - targetRect.bottom : 500
+  const popoverTop = targetRect && roomBelow > 235
+    ? targetRect.bottom + 14
+    : Math.max(16, (targetRect?.top ?? 120) - 210)
+
+  return <div className="tutorial-spotlight-layer" aria-live="polite">
+    {targetRect && <div
+      className="spotlight-ring"
+      style={{
+        top: targetRect.top - 7,
+        left: targetRect.left - 7,
+        width: targetRect.width + 14,
+        height: targetRect.height + 14,
+      }}
+    />}
+    <section
+      className="tutorial-popover"
+      role="dialog"
+      aria-label={language === 'fi' ? 'Käyttöliittymäopastus' : 'Interface guide'}
+      style={{ left: popoverLeft, top: popoverTop }}
+    >
+      <button className="quiet-icon tutorial-close" onClick={onClose} aria-label={language === 'fi' ? 'Ohita opastus' : 'Skip tutorial'}><X size={15} /></button>
+      <p className="tutorial-step-count">{language === 'fi' ? `Vaihe ${index + 1} / ${total}` : `Step ${index + 1} / ${total}`}</p>
+      <h3>{step.title}</h3>
+      <p className="tutorial-instruction"><b>{language === 'fi' ? 'Paina tästä:' : 'Press here:'}</b> {step.text}</p>
+      <div className="button-row">
+        {index > 0 && <button className="outline-button" onClick={onBack}>{language === 'fi' ? 'Edellinen' : 'Back'}</button>}
+        <button className="primary-button" onClick={onNext}>{index === total - 1 ? (language === 'fi' ? 'Valmis' : 'Done') : (language === 'fi' ? 'Seuraava' : 'Next')}<ArrowRight size={14} /></button>
+      </div>
+    </section>
+  </div>
 }
 
 function tabTitle(tab: Tab, t: (key: keyof typeof translations.en) => string) {
@@ -1268,7 +1348,7 @@ function Schedule({ shifts, sites, availability, language, t, onShift, pendingCo
   return <div className="schedule-calendar-workspace">
     <div className="schedule-page-actions">
       <div><p className="eyebrow small">{language === 'fi' ? 'VIIKKOSUUNNITTELU' : 'WEEKLY PLANNING'}</p><h2>{language === 'fi' ? 'Yksi viikko, kaksi näkökulmaa' : 'One week, two clear views'}</h2></div>
-      {manager && <button className="primary-button" onClick={onShift}><Plus size={15} />{t('newShift')}</button>}
+      {manager && <button className="primary-button" onClick={onShift} data-tutorial="new-shift" title={language === 'fi' ? 'Avaa lomake uuden tarkistetun vuoron luomiseen' : 'Open a form to create a validated shift'}><Plus size={15} />{t('newShift')}</button>}
     </div>
     <PlanningCalendars
       language={language} shifts={shifts} sites={sites} workers={workers} availability={availability}

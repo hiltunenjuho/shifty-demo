@@ -27,12 +27,16 @@ public static class OperationsEndpoints
                 hoursThisWeek = Math.Round(shifts.Where(item => item.StartsAt >= startOfWeek && item.StartsAt < endOfWeek && item.Status != "cancelled")
                     .Sum(item => (item.EndsAt - item.StartsAt).TotalHours), 1),
             });
-        });
+        }).RequireAuthorization("ManagerOnly");
 
         api.MapGet("/workers", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
         {
             var workspaceId = ApiHelpers.WorkspaceId(principal);
-            var workers = await db.Workers.Where(item => item.WorkspaceId == workspaceId).OrderBy(item => item.Name).ToListAsync(ct);
+            var workerId = principal.IsInRole("Worker")
+                ? Guid.Parse(principal.FindFirstValue("worker_id")!)
+                : (Guid?)null;
+            var workers = await db.Workers.Where(item => item.WorkspaceId == workspaceId &&
+                    (workerId == null || item.Id == workerId)).OrderBy(item => item.Name).ToListAsync(ct);
             var shifts = await db.Shifts.Where(item => item.WorkspaceId == workspaceId && item.StartsAt >= DateTimeOffset.UtcNow && item.Status != "cancelled").ToListAsync(ct);
             return Results.Ok(workers.Select(worker => new
             {
@@ -65,7 +69,13 @@ public static class OperationsEndpoints
         api.MapGet("/sites", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
         {
             var workspaceId = ApiHelpers.WorkspaceId(principal);
-            var sites = await db.Sites.Where(item => item.WorkspaceId == workspaceId).OrderBy(item => item.Name).ToListAsync(ct);
+            var siteIds = principal.IsInRole("Worker")
+                ? await db.Shifts.Where(item => item.WorkspaceId == workspaceId &&
+                    item.WorkerId == Guid.Parse(principal.FindFirstValue("worker_id")!))
+                    .Select(item => item.SiteId).Distinct().ToListAsync(ct)
+                : null;
+            var sites = await db.Sites.Where(item => item.WorkspaceId == workspaceId &&
+                    (siteIds == null || siteIds.Contains(item.Id))).OrderBy(item => item.Name).ToListAsync(ct);
             return Results.Ok(sites.Select(site => new
             {
                 id = site.Id, name = site.Name, address = site.Address, visitNotes = site.VisitNotes,
@@ -97,7 +107,10 @@ public static class OperationsEndpoints
         api.MapGet("/shifts", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
         {
             var workspaceId = ApiHelpers.WorkspaceId(principal);
-            return Results.Ok(await BuildShiftListAsync(db, workspaceId, ct));
+            var workerId = principal.IsInRole("Worker")
+                ? Guid.Parse(principal.FindFirstValue("worker_id")!)
+                : (Guid?)null;
+            return Results.Ok(await BuildShiftListAsync(db, workspaceId, workerId, ct));
         });
 
         api.MapPost("/shifts", async (
@@ -367,9 +380,14 @@ public static class OperationsEndpoints
         api.MapGet("/availability", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
         {
             var workspaceId = ApiHelpers.WorkspaceId(principal);
-            var entries = await db.Availability.Where(item => item.WorkspaceId == workspaceId && item.EndsAt >= DateTimeOffset.UtcNow)
+            var workerId = principal.IsInRole("Worker")
+                ? Guid.Parse(principal.FindFirstValue("worker_id")!)
+                : (Guid?)null;
+            var entries = await db.Availability.Where(item => item.WorkspaceId == workspaceId &&
+                    item.EndsAt >= DateTimeOffset.UtcNow && (workerId == null || item.WorkerId == workerId))
                 .OrderBy(item => item.StartsAt).ToListAsync(ct);
-            var workers = await db.Workers.Where(item => item.WorkspaceId == workspaceId).ToDictionaryAsync(item => item.Id, ct);
+            var workers = await db.Workers.Where(item => item.WorkspaceId == workspaceId &&
+                    (workerId == null || item.Id == workerId)).ToDictionaryAsync(item => item.Id, ct);
             return Results.Ok(entries.Select(item => new
             {
                 id = item.Id, workerId = item.WorkerId, workerName = workers.GetValueOrDefault(item.WorkerId)?.Name ?? "Team member",
@@ -381,6 +399,10 @@ public static class OperationsEndpoints
             AvailabilityRequest request, ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
         {
             var workspaceId = ApiHelpers.WorkspaceId(principal);
+            if (principal.IsInRole("Worker") &&
+                (!Guid.TryParse(principal.FindFirstValue("worker_id"), out var assignedWorker) ||
+                 request.WorkerId != assignedWorker))
+                return Results.Forbid();
             await using var transaction = await ApiHelpers.LockWorkspaceAsync(db, workspaceId, ct);
             if (request.EndsAt <= request.StartsAt || request.EndsAt - request.StartsAt > TimeSpan.FromDays(31) ||
                 string.IsNullOrWhiteSpace(request.Label))
@@ -399,7 +421,43 @@ public static class OperationsEndpoints
                 request.IsAvailable ? "availability.added" : "availability.unavailable", "Updated team availability.", ct);
             if (transaction is not null) await transaction.CommitAsync(ct);
             return Results.Created($"/api/availability/{entry.Id}", new { id = entry.Id });
-        }).RequireAuthorization("ManagerOnly");
+        });
+
+        api.MapPost("/worker/requests", async (
+            WorkerRequestEntry request, ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
+        {
+            if (!principal.IsInRole("Worker") ||
+                !Guid.TryParse(principal.FindFirstValue("worker_id"), out var workerId))
+                return Results.Forbid();
+            if (request.Type is not ("shift-swap" or "leave") ||
+                string.IsNullOrWhiteSpace(request.Note) || request.Note.Length > 300)
+                return Results.BadRequest(new { error = "Choose a request type and add a note of up to 300 characters." });
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var worker = await db.Workers.SingleAsync(item => item.Id == workerId && item.WorkspaceId == workspaceId, ct);
+            var detail = request.Type == "shift-swap"
+                ? $"{worker.Name} requested a shift swap: {request.Note.Trim()}"
+                : $"{worker.Name} sent a leave request from {request.StartsAt:yyyy-MM-dd} to {request.EndsAt:yyyy-MM-dd}: {request.Note.Trim()}";
+            if (request.Type == "shift-swap")
+            {
+                var shift = await db.Shifts.FirstOrDefaultAsync(item => item.Id == request.ShiftId &&
+                    item.WorkspaceId == workspaceId && item.WorkerId == workerId, ct);
+                if (shift is null || shift.Status is "completed" or "cancelled" or "in-progress")
+                    return Results.Conflict(new { error = "Choose an upcoming shift that can be swapped." });
+            }
+            if (request.Type == "leave" && (request.StartsAt is null ||
+                request.EndsAt is null || request.EndsAt <= request.StartsAt))
+                return Results.BadRequest(new { error = "Choose a valid leave date range." });
+            db.Notifications.Add(new AppNotification
+            {
+                Id = Guid.NewGuid(), WorkspaceId = workspaceId,
+                Title = request.Type == "shift-swap" ? "Shift swap request" : "Leave request",
+                Detail = detail, CreatedAt = DateTimeOffset.UtcNow,
+            });
+            await ApiHelpers.LogActivityAsync(db, workspaceId, worker.Name, "worker.requested",
+                detail, ct);
+            await db.SaveChangesAsync(ct);
+            return Results.Accepted();
+        });
 
         api.MapGet("/notifications", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
         {
@@ -410,7 +468,7 @@ public static class OperationsEndpoints
             {
                 id = item.Id, title = item.Title, detail = item.Detail, createdAt = item.CreatedAt, read = item.ReadAt != null,
             }));
-        });
+        }).RequireAuthorization("ManagerOnly");
 
         api.MapPost("/notifications/{id:guid}/read", async (
             Guid id, ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
@@ -431,7 +489,7 @@ public static class OperationsEndpoints
             var events = await db.Activity.Where(item => item.WorkspaceId == workspaceId)
                 .OrderByDescending(item => item.CreatedAt).Take(40).ToListAsync(ct);
             return Results.Ok(events);
-        });
+        }).RequireAuthorization("ManagerOnly");
 
         api.MapGet("/analytics", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
         {
@@ -457,7 +515,7 @@ public static class OperationsEndpoints
                         .Sum(item => (item.EndsAt - item.StartsAt).TotalHours), 1),
                 }),
             });
-        });
+        }).RequireAuthorization("ManagerOnly");
 
         api.MapGet("/team", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
         {
@@ -492,9 +550,11 @@ public static class OperationsEndpoints
         }).RequireAuthorization("ManagerOnly");
     }
 
-    public static async Task<object> BuildShiftListAsync(ShiftyDbContext db, Guid workspaceId, CancellationToken ct)
+    public static async Task<object> BuildShiftListAsync(
+        ShiftyDbContext db, Guid workspaceId, Guid? workerId = null, CancellationToken ct = default)
     {
-        var shifts = await db.Shifts.Where(item => item.WorkspaceId == workspaceId)
+        var shifts = await db.Shifts.Where(item => item.WorkspaceId == workspaceId &&
+                (workerId == null || item.WorkerId == workerId))
             .OrderBy(item => item.StartsAt).ToListAsync(ct);
         var workers = await db.Workers.Where(item => item.WorkspaceId == workspaceId).ToDictionaryAsync(item => item.Id, ct);
         var sites = await db.Sites.Where(item => item.WorkspaceId == workspaceId).ToDictionaryAsync(item => item.Id, ct);

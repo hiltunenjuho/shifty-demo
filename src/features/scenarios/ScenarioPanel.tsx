@@ -61,7 +61,12 @@ export function ScenarioCatalogView({ language, onSelect }: Pick<Props, 'languag
         <h3>{scenario.title[language]}</h3>
         <p>{scenario.story[language]}</p>
         <dl><div><dt>{language === 'fi' ? 'Kohde' : 'Site'}</dt><dd>{scenario.siteName}</dd></div><div><dt>{language === 'fi' ? 'Tavoite' : 'Goal'}</dt><dd>{scenario.objective[language]}</dd></div></dl>
-        <button className="primary-button" onClick={() => onSelect(scenario.id)}>
+        <button
+          className="primary-button"
+          onClick={() => onSelect(scenario.id)}
+          data-tutorial={index === 0 ? 'scenario-start' : undefined}
+          title={language === 'fi' ? 'Avaa tämä tilanne varsinaisessa vuorokalenterissa' : 'Open this situation in the real shift calendar'}
+        >
           {language === 'fi' ? 'Aloita skenaario' : 'Start scenario'}<ArrowRight size={15} />
         </button>
       </article>)}
@@ -116,11 +121,19 @@ export function ScenarioPanel({
   const actions = progress === 'solved'
     ? <button className="primary-button" onClick={onAino}>{language === 'fi' ? 'Näytä vaikutus Ainolle' : 'Show Aino’s view'}<ArrowRight size={15} /></button>
     : <div className="scenario-action-stack">
-        <button className="primary-button ai-primary-button" onClick={onAskAi} disabled={aiLoading}>
+        <button
+          className="primary-button ai-primary-button"
+          onClick={onAskAi}
+          disabled={aiLoading}
+          data-tutorial="scenario-ai"
+          title={language === 'fi'
+            ? 'Ratkaisee tilanteen palvelimen tarkistamalla tavalla ja päivittää kalenterin heti'
+            : 'Solves the situation with server-validated rules and updates the calendar immediately'}
+        >
           {aiLoading ? <LoaderCircle className="spin" size={16} /> : <Sparkles size={16} />}
           {aiLoading
-            ? (language === 'fi' ? 'AI tarkistaa...' : 'AI is checking...')
-            : (language === 'fi' ? 'Pyydä AI-ratkaisua' : 'Ask AI for a solution')}
+            ? (language === 'fi' ? 'Ratkaistaan...' : 'Solving...')
+            : (language === 'fi' ? 'Ratkaise AI-agentilla' : 'Solve with AI agent')}
         </button>
         <button className="outline-button" onClick={onSolve}>{language === 'fi' ? 'Ratkaise itse' : 'Solve manually'}<ArrowRight size={15} /></button>
       </div>
@@ -138,7 +151,7 @@ export function ScenarioPanel({
         <div className="scenario-preview"><Users size={15} /><span><b>{language === 'fi' ? 'Vaikutus Ainoon' : 'Effect on Aino'}</b>{definition.preview[language]}</span></div>
         {aiError && <div className="scenario-ai-error" role="alert">
           <ShieldAlert size={17} />
-          <div><b>{language === 'fi' ? 'AI-palvelu ei ole nyt käytettävissä' : 'AI is unavailable right now'}</b>
+          <div><b>{language === 'fi' ? 'Ratkaisua ei voitu viimeistellä' : 'The solution could not be completed'}</b>
             <p>{aiError}</p>
             <button className="text-button" onClick={onCalendar}>{language === 'fi' ? 'Ratkaise kalenterissa' : 'Solve in the calendar'}<ArrowRight size={14} /></button>
           </div>
@@ -146,7 +159,7 @@ export function ScenarioPanel({
         {proposal}
         <div className="scenario-actions">
           {!aiProposal && actions}
-          {progress !== 'solved' && <button className="text-button scenario-reset" onClick={onReset}><RotateCcw size={13} />{language === 'fi' ? 'Aloita alusta' : 'Start over'}</button>}
+          {progress !== 'solved' && <button className="text-button scenario-reset" onClick={onReset} title={language === 'fi' ? 'Palaa skenaariovalintaan' : 'Return to scenario selection'}><RotateCcw size={13} />{language === 'fi' ? 'Aloita alusta' : 'Start over'}</button>}
         </div>
       </div>
     </aside>

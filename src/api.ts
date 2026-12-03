@@ -109,10 +109,36 @@ export const api = {
   }>('/api/analytics', token),
   invite: (token: string) => request<{ code: string; expiresAt: string; role: string }>('/api/team/invites', token, { method: 'POST' }),
   resetDemo: (token: string) => request<{ message: string }>('/api/demo/reset', token, { method: 'POST' }),
+  switchDemoRole: (token: string) =>
+    request<AuthResponse>('/api/demo/switch-role', token, { method: 'POST' }),
+  workerRequest: (token: string, value: {
+    type: 'shift-swap' | 'leave'
+    shiftId: string | null
+    startsAt: string | null
+    endsAt: string | null
+    note: string
+  }) => request<void>('/api/worker/requests', token, {
+    method: 'POST',
+    body: JSON.stringify(value),
+  }),
   plan: (token: string, message: string) =>
     request<{ reply: string; suggestions: Suggestion[]; requiresApproval: boolean }>('/api/assistant/plan', token, {
       method: 'POST',
       body: JSON.stringify({ message }),
+    }),
+  solveScenario: (token: string, scenarioId: string, startsAt?: string, endsAt?: string) =>
+    request<{
+      action: 'reassign-shift' | 'create-shift' | 'move-shift'
+      shiftId: string | null
+      siteId: string
+      workerId: string
+      startsAt: string
+      endsAt: string
+      reason: string
+      usedFallback: boolean
+    }>('/api/assistant/scenario-solve', token, {
+      method: 'POST',
+      body: JSON.stringify({ scenarioId, startsAt, endsAt }),
     }),
   applyPlan: (token: string, suggestions: Suggestion[]) =>
     request<{ created: number }>('/api/assistant/apply', token, {

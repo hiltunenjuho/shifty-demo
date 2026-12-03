@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,199 @@ public static class AssistantEndpoints
 {
     public static void MapAssistantEndpoints(this WebApplication app)
     {
+        app.MapPost("/api/assistant/scenario-solve", async (
+            AssistantScenarioRequest request,
+            HttpClient httpClient,
+            IConfiguration configuration,
+            ShiftyDbContext db,
+            ClaimsPrincipal principal,
+            CancellationToken ct) =>
+        {
+            if (request.ScenarioId is not ("aino-absence" or "mosaic-extra" or "linden-reschedule"))
+                return Results.BadRequest(new { error = "Choose a known scenario." });
+
+            var workspaceId = ApiHelpers.WorkspaceId(principal);
+            var workers = await db.Workers.Where(item => item.WorkspaceId == workspaceId).ToListAsync(ct);
+            var sites = await db.Sites.Where(item => item.WorkspaceId == workspaceId).ToListAsync(ct);
+            var shifts = await db.Shifts.Where(item => item.WorkspaceId == workspaceId)
+                .OrderBy(item => item.StartsAt).ToListAsync(ct);
+            CleaningShift? target = null;
+            Site? site;
+            DateTimeOffset startsAt;
+            DateTimeOffset endsAt;
+            var action = request.ScenarioId switch
+            {
+                "aino-absence" => "reassign-shift",
+                "mosaic-extra" => "create-shift",
+                _ => "move-shift",
+            };
+
+            if (request.ScenarioId == "aino-absence")
+            {
+                var aino = workers.SingleOrDefault(item => item.Name == "Aino Laine");
+                site = sites.SingleOrDefault(item => item.Name == "Atelier North");
+                target = shifts.FirstOrDefault(item => item.SiteId == site?.Id && item.WorkerId == aino?.Id &&
+                    item.Status != "cancelled") ??
+                    shifts.FirstOrDefault(item => item.SiteId == site?.Id && item.Status != "cancelled");
+                if (site is null || target is null)
+                    return Results.Conflict(new { error = "The scenario target is not available anymore." });
+                startsAt = target.StartsAt;
+                endsAt = target.EndsAt;
+            }
+            else if (request.ScenarioId == "mosaic-extra")
+            {
+                site = sites.SingleOrDefault(item => item.Name == "Mosaic Studio");
+                if (site is null)
+                    return Results.Conflict(new { error = "The scenario site is not available anymore." });
+                if (request.StartsAt is null || request.EndsAt is null ||
+                    request.EndsAt <= request.StartsAt ||
+                    request.EndsAt - request.StartsAt > TimeSpan.FromHours(8))
+                    return Results.BadRequest(new { error = "The scenario requires a valid time window." });
+                startsAt = request.StartsAt.Value;
+                endsAt = request.EndsAt.Value;
+            }
+            else
+            {
+                site = sites.SingleOrDefault(item => item.Name == "Linden House");
+                target = shifts.FirstOrDefault(item => item.SiteId == site?.Id && item.Status != "cancelled");
+                if (site is null || target is null)
+                    return Results.Conflict(new { error = "The scenario target is not available anymore." });
+                if (request.StartsAt is null || request.EndsAt is null ||
+                    request.EndsAt <= request.StartsAt ||
+                    request.EndsAt - request.StartsAt > TimeSpan.FromHours(2))
+                    return Results.BadRequest(new { error = "The scenario requires the replacement evening window." });
+                startsAt = request.StartsAt.Value;
+                endsAt = request.EndsAt.Value;
+            }
+
+            var validCandidates = new List<Worker>();
+            foreach (var worker in workers)
+            {
+                if (request.ScenarioId == "aino-absence" && worker.Id == target?.WorkerId)
+                    continue;
+                var candidateValidation = await OperationsEndpoints.ValidateShiftAsync(
+                    db, workspaceId, site.Id, worker.Id, startsAt, endsAt, target?.Id, ct);
+                if (candidateValidation is null)
+                    validCandidates.Add(worker);
+            }
+            if (validCandidates.Count == 0)
+                return Results.Conflict(new { error = "No worker meets the scenario skill, availability and overlap rules." });
+
+            Worker? selected = null;
+            var reason = "";
+            var usedFallback = true;
+            var apiKey = configuration["GROQ_API_KEY"];
+            if (!string.IsNullOrWhiteSpace(apiKey))
+            {
+                var context = new
+                {
+                    scenario = request.ScenarioId,
+                    action,
+                    shiftId = target?.Id,
+                    siteId = site.Id,
+                    startsAt,
+                    endsAt,
+                    candidates = validCandidates.Select(worker => new
+                    {
+                        workerId = worker.Id,
+                        name = worker.Name,
+                        skills = ApiHelpers.DeserializeStrings(worker.SkillsJson),
+                        scheduledHours = Math.Round(shifts
+                            .Where(shift => shift.WorkerId == worker.Id && shift.Status != "cancelled")
+                            .Sum(shift => (shift.EndsAt - shift.StartsAt).TotalHours), 1),
+                    }),
+                };
+                var payload = JsonSerializer.Serialize(new
+                {
+                    model = configuration["GROQ_MODEL"] ?? "openai/gpt-oss-20b",
+                    temperature = 0,
+                    max_tokens = 300,
+                    messages = new[]
+                    {
+                        new { role = "system", content = "Choose one candidate ID for this exact scheduling scenario. Return only JSON: {\"workerId\":\"GUID\",\"reason\":\"short reason\"}. Do not change the fixed action, shift, site or times." },
+                        new { role = "user", content = JsonSerializer.Serialize(context) },
+                    },
+                });
+                using var outgoing = new HttpRequestMessage(HttpMethod.Post,
+                    configuration["GROQ_API_URL"] ?? "https://api.groq.com/openai/v1/chat/completions");
+                outgoing.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+                outgoing.Content = new StringContent(payload, Encoding.UTF8, "application/json");
+                try
+                {
+                    using var response = await httpClient.SendAsync(outgoing, ct);
+                    if (response.IsSuccessStatusCode)
+                    {
+                        using var providerDocument = await JsonDocument.ParseAsync(
+                            await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+                        var content = providerDocument.RootElement.GetProperty("choices")[0]
+                            .GetProperty("message").GetProperty("content").GetString();
+                        if (!string.IsNullOrWhiteSpace(content))
+                        {
+                            var proposed = JsonSerializer.Deserialize<ScenarioLlmChoice>(
+                                content, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                            selected = validCandidates.FirstOrDefault(worker =>
+                                Guid.TryParse(proposed?.WorkerId, out var workerId) && worker.Id == workerId);
+                            reason = proposed?.Reason?.Trim() ?? "";
+                            usedFallback = selected is null || string.IsNullOrWhiteSpace(reason);
+                        }
+                    }
+                }
+                catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException)
+                {
+                    usedFallback = true;
+                }
+            }
+
+            if (selected is null || usedFallback)
+            {
+                selected = validCandidates
+                    .OrderBy(worker => shifts.Where(shift => shift.WorkerId == worker.Id &&
+                        shift.Status != "cancelled").Sum(shift => (shift.EndsAt - shift.StartsAt).TotalHours))
+                    .ThenBy(worker => worker.Name)
+                    .First();
+                reason = "The rule-based planner selected the qualified worker with the lightest validated schedule.";
+                usedFallback = true;
+            }
+
+            await using var transaction = await ApiHelpers.LockWorkspaceAsync(db, workspaceId, ct);
+            var validation = await OperationsEndpoints.ValidateShiftAsync(
+                db, workspaceId, site.Id, selected.Id, startsAt, endsAt, target?.Id, ct);
+            if (validation is not null)
+                return Results.Conflict(new { error = $"The schedule changed before the solution was applied: {validation}" });
+
+            Guid? solvedShiftId = target?.Id;
+            if (action == "reassign-shift" && target is not null)
+            {
+                target.WorkerId = selected.Id;
+                target.Status = "planned";
+            }
+            else if (action == "move-shift" && target is not null)
+            {
+                target.WorkerId = selected.Id;
+                target.StartsAt = startsAt.ToUniversalTime();
+                target.EndsAt = endsAt.ToUniversalTime();
+                target.Status = "planned";
+            }
+            else
+            {
+                var created = OperationsEndpoints.NewShift(workspaceId,
+                    new ShiftRequest(site.Id, selected.Id, startsAt, endsAt,
+                        "Urgent scenario shift created by Shifty."), site);
+                db.Shifts.Add(created);
+                solvedShiftId = created.Id;
+            }
+            await db.SaveChangesAsync(ct);
+            await ApiHelpers.LogActivityAsync(db, workspaceId, ApiHelpers.Username(principal),
+                "assistant.scenario_solved",
+                $"Solved {request.ScenarioId} with a validated {(usedFallback ? "rule-based" : "AI")} assignment.", ct);
+            if (transaction is not null)
+                await transaction.CommitAsync(ct);
+
+            return Results.Ok(new AssistantScenarioResult(
+                action, solvedShiftId, site.Id, selected.Id, startsAt, endsAt,
+                reason[..Math.Min(reason.Length, 160)], usedFallback));
+        }).RequireAuthorization("ManagerOnly").RequireRateLimiting("assistant");
+
         app.MapPost("/api/assistant/plan", async (
             AssistantRequest request,
             HttpClient httpClient,
@@ -198,4 +392,5 @@ public static class AssistantEndpoints
 
     private sealed record AssistantPayload(string Reply, AssistantItem[] Suggestions);
     private sealed record AssistantItem(string Worker, string Site, string StartsAt, string EndsAt, string Reason);
+    private sealed record ScenarioLlmChoice(string WorkerId, string Reason);
 }
