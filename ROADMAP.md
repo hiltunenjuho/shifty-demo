@@ -2,6 +2,29 @@
 
 Tavoitteena on selkeä ja luotettava **työnhakudemo**, ei valmis kaupallinen tuote. Demo on valmis, kun molemmat roolit, keskeiset työnkulut ja poikkeustilanteet toimivat julkaistussa ympäristössä, tekoälyapuri vastaa, ohjeet ovat ajan tasalla ja jäljellä olevat rajoitukset ovat näkyvissä.
 
+## Kanban: mitä on tehty ja mitä seuraavaksi?
+
+Arkkitehtuurin kokonaiskuva ja teknologiavärien selite ovat [ARCHITECTURE.md](ARCHITECTURE.md):ssä.
+
+### ✅ Valmis koodissa
+
+- [x] React- ja TypeScript-käyttöliittymä, roolikohtaiset työnkulut ja kaksikielisyys.
+- [x] ASP.NET Core API, JWT-roolirajat sekä kehitys- ja tuotantotietokannan kytkennät.
+- [x] PWA, selaimen offline-vuoroluonnokset ja Playwright-testit.
+- [x] GitHub Actions-, Docker-, GitHub Pages- ja Render-konfiguraatiot.
+- [x] Arkkitehtuurikartta ja sen teknologia- sekä tilaselitteet.
+
+### 🚧 Varmistettava ennen valmista demoa
+
+- [ ] Neon-, Render- ja GitHub Pages -asetukset sekä julkaistu demo toimivat päästä päähän.
+- [ ] Oikea Groq-avain ja käytettävissä oleva malli toimivat julkaistussa API:ssa.
+- [ ] PostgreSQL:n rinnakkaisuustesti ja julkaistun demon hyväksyntätestit on ajettu.
+- [ ] Mobiili- ja työpöytänäkymät sekä PWA on tarkistettu oikeilla laitteilla.
+
+### 🔄 Päivityskäytäntö
+
+Kun jokin vaihe tai tekninen osa valmistuu, päivitä tämän Kanbanin tehtävä ja vaiheiden tilataulukko sekä [arkkitehtuurikartta](ARCHITECTURE.md) samalla kertaa. Pidä koodissa toteutettu ja julkaistussa ympäristössä varmennettu tila erillään; älä siirrä tehtävää valmiiksi pelkän konfiguraation perusteella.
+
 ## Vaiheet ja nykytila
 
 | Vaihe | Sisältö | Tila |
