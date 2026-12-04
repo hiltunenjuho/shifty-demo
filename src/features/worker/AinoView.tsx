@@ -59,7 +59,7 @@ export function AinoView({ language, shifts, workerName, onClock, onChecklist, o
     {next ? <article className="panel aino-next-shift">
       <div className="aino-shift-head">
         <div className="aino-date"><span>{formatDay(next.startsAt, language, { weekday: 'short' })}</span><b>{formatDay(next.startsAt, language, { day: '2-digit' })}</b></div>
-        <div><p className="eyebrow small">{language === 'fi' ? 'SEURAAVA VUORO' : 'NEXT SHIFT'}</p><h2>{next.siteName}</h2><p><Clock3 size={14} />{formatTime(next.startsAt)}–{formatTime(next.endsAt)}</p><p><MapPin size={14} />{next.siteAddress}</p></div>
+        <div><p className="eyebrow small">{language === 'fi' ? 'SEURAAVA VUORO' : 'NEXT SHIFT'}</p><h2>{next.siteName}</h2><p><Clock3 size={14} />{formatTime(next.startsAt, language)} – {formatTime(next.endsAt, language)}</p><p><MapPin size={14} />{next.siteAddress}</p></div>
       </div>
       {next.note && <div className="aino-note">{next.note}</div>}
       <div className="aino-checklist">
@@ -89,7 +89,7 @@ export function AinoView({ language, shifts, workerName, onClock, onChecklist, o
           <select name="shiftId" required defaultValue="">
             <option value="" disabled>{language === 'fi' ? 'Valitse oma vuoro' : 'Choose one of your shifts'}</option>
             {ownShifts.filter(shift => shift.status === 'planned').map(shift =>
-              <option value={shift.id} key={shift.id}>{shift.siteName} · {formatDay(shift.startsAt, language, { day: 'numeric', month: 'short' })} · {formatTime(shift.startsAt)}</option>)}
+              <option value={shift.id} key={shift.id}>{shift.siteName} · {formatDay(shift.startsAt, language, { day: 'numeric', month: 'short' })} · {formatTime(shift.startsAt, language)}</option>)}
           </select>
         </label> : <div className="worker-request-dates">
           <label>{language === 'fi' ? 'Alkaa' : 'Starts'}<input name="leaveStart" type="date" required /></label>

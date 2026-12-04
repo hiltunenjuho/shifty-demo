@@ -1,10 +1,12 @@
+<p align="center"><img src="public/shifty-mark.svg" alt="Shifty" width="72" height="72" /></p>
+
 # Shifty
 
 **Juhon Siivousyrityksen vuorosuunnittelu, poissaolojen paikkailu, Game Mode ja työntekijän oma vuoronäkymä yhdessä demossa.**
 
 Shifty on erästä työhakemusta varten rakennettu selainpohjainen minidemo kuvitteellisen siivoustiimin päivittäiseen työvuorojen hallintaan. Esihenkilön oletusnäkymä on Dashboard, jonka jälkeen päävälilehdillä avautuvat Kalenterit, Tiimi, Insights ja AI. Työntekijä näkee vain oman vuoronsa, tehtävälistansa, työaikansa ja pyynnöt.
 
-**AI on osa vuorosuunnittelua:** chatti käyttää Groq-palvelua, jos palvelimella on `GROQ_API_KEY`; ilman avainta tai palveluntarjoajavirheessä sama rajapinta käyttää determinististä, validointiin sidottua sääntömoottoria. AI voi hakea sijaisia, optimoida viikkoa ja luoda koko seuraavan kuukauden esikatselun yhdellä pyynnöllä. Muutoksia ei tallenneta ilman käyttäjän erillistä hyväksyntää.
+**AI on osa vuorosuunnittelua:** chatti käyttää Groq-palvelua, jos palvelimella on `GROQ_API_KEY`; ilman avainta tai palveluntarjoajavirheessä sama rajapinta käyttää determinististä reittioptimointimoottoria. AI tasapainottaa työkuormaa, lyhentää kohteiden välisiä kilometrejä ja minuutteja sekä säilyttää lounasikkunat. Jokainen ehdotus näyttää vanhan ja uuden kohteen, vaikutuksen työaikaan ja erillisen kalenteriesikatselun; muutoksia ei tallenneta ilman **Hyväksy muutokset** -toimintoa.
 
 > Kaikki tiimit, henkilöt ja tilanteet ovat kuvitteellisia. Älä syötä oikeita henkilötietoja tai luottamuksellisia tietoja. Demoa ei yhdistetä oikeisiin yritysjärjestelmiin.
 
@@ -25,33 +27,28 @@ Ensimmäisellä kirjautumisella näytetään roolikohtainen opastus. Sen voi ohi
 ### Esimerkkityönkulut
 
 1. Kirjaudu esihenkilönä. **Dashboard** näyttää päivän kokonaisuuden, tulevat vuorot, työkuorman ja poissaolon.
-2. Avaa **Kalenterit** ja vaihda Viikko/Kuukausi-näkymää tai suodata kohteen tai työntekijän mukaan. Vahvistettu, paikattu, ristiriitainen ja vapaa kapasiteetti erottuvat värein.
+2. Avaa **Kalenterit** ja vaihda Viikko/Kuukausi-näkymää tai suodata kohteen tai työntekijän mukaan. Vahvistettu, paikattu, ristiriitainen, lounas, siirtymä ja esikatseltu ehdotus erottuvat tekstillä ja värein.
 3. Avaa **Game Mode**, valitse skenaario ja siirry Inboxiin. Ratkaise tehtävä yhden klikkauksen AI-ratkaisulla tai suoraan kalenterissa.
-4. Avaa **AI**, tee vapaamuotoinen pyyntö tai valitse **Luo seuraavan kuukauden vuorot**. Tarkista esikatselu ja hyväksy se vasta tämän jälkeen.
+4. Avaa **AI**, tee vapaamuotoinen pyyntö tai valitse **Optimoi viikko** / **Luo seuraavan kuukauden vuorot**. Tarkista muutoslista ja valitse **Esikatsele kalenterissa** ennen hyväksyntää.
 5. Kirjaudu ulos tai vaihda roolia: työntekijänä Aino näkee vain omat vuorot, tehtävät, kellotuksen sekä vapaa-/vuoronvaihtopyynnön.
 
 Esihenkilö voi myös lisätä työntekijöitä ja kohteita, kirjata saatavuutta, luoda toistuvia vuoroja, katsoa viikkoanalytiikkaa ja tapahtumahistoriaa sekä käyttää tekoälysuunnittelijaa. Tekoälyn ehdotukset validoidaan eikä niitä tallenneta ilman erillistä hyväksyntää. Rekisteröityneet esihenkilötilit voivat luoda kertakäyttöisiä kutsuja, joilla työntekijä liittyy samaan työtilaan; kutsuja ei voi luoda väliaikaisessa demotyötilassa.
 
-## Kuvitteellinen tiimi
+## Kuvitteellinen tiimi ja kaupungin kohteet
 
-| Henkilö | Rooli | Esimerkkejä osaamisesta |
-| --- | --- | --- |
-| Aino Laine | Tiimin jäsen; työntekijädemon käyttäjä | Toimistosiivous, lattianhoito, ekologiset tuotteet |
-| Elias Korhonen | Tiimin jäsen | Toimistosiivous, ikkunanpesu, lattianhoito |
-| Mila Virtanen | Tiimin jäsen | Kotisiivous, ekologiset tuotteet, avainvastuu |
-| Noah Niemi | Tiimin jäsen | Toimistosiivous, avainvastuu, lattianhoito |
-| Lumi Salonen | Tiimin jäsen | Kotisiivous, ikkunanpesu, ekologiset tuotteet |
+Viisi tiimiläistä huolehtii 12 kuvitteellisesta kohteesta eri Helsingin alueilla. Kohteilla on alue- ja koordinaattitieto, joista API laskee realistiset kuvitteelliset kilometri- ja siirtymäajat. Työntekijöille on tallennettu usean käynnin työpäiviä, 30 minuutin lounasikkunoita ja yksi jo paikkailtu Ainon poissaolo. Tiimin jäseniltä ei vaadita erillisiä osaamislistoja: vuoronjakoon vaikuttavat saatavuus, kuormitus, päällekkäisyydet, lounas ja reitti.
 
 ## Mitä projekti sisältää
 
 - **Tilat ja tunnistus:** kirjautuminen, uuden esihenkilötyötilan rekisteröinti, kertakäyttöiset työntekijäkutsut sekä väliaikaiset erilliset demotyötilat.
-- **Työnjohto:** vuorojen luonti, muokkaus, peruuttaminen ja viikkotoisto; työntekijöiden, kohteiden, osaamisen ja saatavuuden hallinta.
+- **Työnjohto:** vuorojen luonti, muokkaus, peruuttaminen ja viikkotoisto; työntekijöiden, 12 alueellisen kohteen, koordinaattien ja saatavuuden hallinta.
 - **Kalenteri:** viikko- ja kuukausinäkymä, kohde- ja työntekijäsuodatus, työkuorma sekä selkeä vuorotilojen värikoodaus.
 - **Game Mode ja Inbox:** skenaariovalinta, ilmoitusbadge, avattava tehtäväkortti ja AI- tai käsinratkaisu.
-- **Poikkeustilanteet:** päällekkäisyyksien ja osaamisvaatimusten tarkistus, sijaisten etsintä ja vuoron siirto.
+- **Poikkeustilanteet:** saatavuuden, työkuorman ja päällekkäisyyksien tarkistus, sijaisten etsintä ja vuoron siirto.
 - **Työntekijätyönkulku:** omien vuorojen näkyminen, työaikakirjaus, tehtävälista sekä vuoronvaihto-, vapaa- ja poissaolopyyntö.
 - **Tilannekuva:** ilmoitukset, tapahtumahistoria, viikkotason työkuormatilasto ja Insightsin AI-yhteenveto.
-- **AI ja PWA:** Groq + deterministinen fallback, kuukausisuunnitelma, hyväksyntä ennen tallennusta sekä asennettava sovelluskuori ja käyttäjäkohtainen offline-vuoroluonnosjono.
+- **AI, reitit ja PWA:** Groq + deterministinen etäisyysoptimointi, kuukausisuunnitelma, näkyvä muutoslista, kalenteriesikatselu ja hyväksyntä ennen tallennusta sekä asennettava sovelluskuori ja käyttäjäkohtainen offline-vuoroluonnosjono.
+- **Ulkoasu:** pistettömään SVG-logoon yhdistetty brändi, syvä karmiininpunainen paletti sekä tumman ja vaalean teeman kontrastikorjaukset. FI näyttää 24 tunnin kellon (`08:00`) ja EN 12 tunnin kellon (`8:00 AM`).
 - **Rajaus:** tavoitteena on toimiva kuvitteellinen työnhakudemo, ei tuotantotason siivousyrityksen järjestelmä.
 
 ## Käynnistä paikallisesti
@@ -85,7 +82,7 @@ npm run test:pwa
 
 Testit käyttävät Playwrightia ja paikallisesti asennettua Chromea. PWA-testi tarvitsee ensin onnistuneen buildin. Integraatiotesti käyttää oletuksena muistitietokantaa ja simuloitua AI-palveluntarjoajaa; PostgreSQL:n rinnakkaisuustesti tarvitsee erillisen testitietokannan `SHIFTY_TEST_DATABASE_URL`-muuttujassa. Älä käytä tuotantotietokantaa testaukseen.
 
-Lint, build, selain-, PWA- ja integraatiotestit sekä PostgreSQL:n rinnakkaisuustesti on ajettu onnistuneesti. Julkaisun Render/Neon-polku, oikea Groq-yhteys ja mobiili- sekä työpöytänäkymät on hyväksytty erikseen. Palveluntarjoajan asetusten, mallin tai käytettävissä olevien selainten muuttuessa hyväksyntä pitää uusia.
+Lint, frontend- ja Release API-build, sekä tosisovelluksen työpöytäläpikäynti (1280×800) ja mobiililäpikäynti (390×844) tarkistetaan jokaisen laajemman UI- ja AI-muutoksen yhteydessä. Skenaario-, AI-chat-, kuukausi-, esikatselu-, hyväksyntä-, sekä kalenteri-, rooli-, teema- ja info-dialogityönkulut kuuluvat hyväksyntään.
 
 ## Toteutus
 

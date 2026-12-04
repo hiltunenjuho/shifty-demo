@@ -16,16 +16,16 @@ export const words = {
     editShift: 'Edit shift', saveChanges: 'Save changes', shiftUpdated: 'Shift updated.', cancelShift: 'Cancel shift', confirmCancel: 'Cancel this shift?', shiftCancelled: 'Shift cancelled.',
     siteAdded: 'Site added.',
     teamTitle: 'Team and sites', addWorker: 'Add team member', addSite: 'Add site', availability: 'Availability',
-    siteName: 'Site name', address: 'Address', requiredSkills: 'Required skills', siteChecklist: 'Visit checklist', siteNotes: 'Visit notes',
-    sites: 'Sites', skills: 'Skills', upcomingCount: 'upcoming shifts', addName: 'Name',
+    siteName: 'Site name', address: 'Address', siteChecklist: 'Visit checklist', siteNotes: 'Visit notes',
+    sites: 'Sites', upcomingCount: 'upcoming shifts', addName: 'Name',
     saveWorker: 'Add person', scheduleTitle: 'A clear view of what’s next', weekOf: 'Week of',
     noCover: 'No cover needed', reportAbsence: 'Find cover', chooseReplacement: 'Choose a replacement',
     markUnavailable: 'Mark unavailable', available: 'Available', unavailable: 'Unavailable',
-    clockIn: 'Clock in', clockOut: 'Finish shift', checklist: 'Visit checklist', noCandidates: 'No suitable replacement found. Check skills and availability.',
+    clockIn: 'Clock in', clockOut: 'Finish shift', checklist: 'Visit checklist', noCandidates: 'No suitable replacement found. Check workload and availability.',
     analyticsTitle: 'Workload summary', planned: 'Hours planned', actual: 'Hours completed',
     progress: 'Team workload', recentActivity: 'Recent activity', notifications: 'Notifications',
     markRead: 'Mark as read', noNotifications: 'You’re all caught up.', chatTitle: 'Planning assistant',
-    chatSub: 'Ask for a schedule suggestion. Shifty checks skills and conflicts before you apply anything.',
+    chatSub: 'Ask for a schedule suggestion. Shifty checks routes, lunches and conflicts before you apply anything.',
     askAi: 'Ask Shifty to suggest a balanced plan…', send: 'Send', applying: 'Apply suggestion',
     aiIntro: 'Try “Suggest cover for tomorrow morning” or “Plan next week fairly.”',
     noAi: 'The AI planner is not configured yet. Ask the demo owner to add the server-side LLM key.',
@@ -64,16 +64,16 @@ export const words = {
     editShift: 'Muokkaa vuoroa', saveChanges: 'Tallenna muutokset', shiftUpdated: 'Vuoro päivitetty.', cancelShift: 'Peru vuoro', confirmCancel: 'Perutaanko tämä vuoro?', shiftCancelled: 'Vuoro peruttu.',
     siteAdded: 'Kohde lisätty.',
     teamTitle: 'Tiimi ja kohteet', addWorker: 'Lisää tiimin jäsen', addSite: 'Lisää kohde', availability: 'Saatavuus',
-    siteName: 'Kohteen nimi', address: 'Osoite', requiredSkills: 'Vaadittu osaaminen', siteChecklist: 'Kohteen tehtävälista', siteNotes: 'Kohteen lisätiedot',
-    sites: 'Kohteet', skills: 'Osaaminen', upcomingCount: 'tulevaa vuoroa', addName: 'Nimi',
+    siteName: 'Kohteen nimi', address: 'Osoite', siteChecklist: 'Kohteen tehtävälista', siteNotes: 'Kohteen lisätiedot',
+    sites: 'Kohteet', upcomingCount: 'tulevaa vuoroa', addName: 'Nimi',
     saveWorker: 'Lisää henkilö', scheduleTitle: 'Selkeä näkymä tulevaan', weekOf: 'Viikko alkaen',
     noCover: 'Sijaista ei tarvita', reportAbsence: 'Etsi sijainen', chooseReplacement: 'Valitse sijainen',
     markUnavailable: 'Merkitse poissaolevaksi', available: 'Saatavilla', unavailable: 'Poissa',
-    clockIn: 'Aloita vuoro', clockOut: 'Päätä vuoro', checklist: 'Kohteen tarkistuslista', noCandidates: 'Sopivaa sijaista ei löytynyt. Tarkista osaamiset ja saatavuus.',
+    clockIn: 'Aloita vuoro', clockOut: 'Päätä vuoro', checklist: 'Kohteen tarkistuslista', noCandidates: 'Sopivaa sijaista ei löytynyt. Tarkista työkuorma ja saatavuus.',
     analyticsTitle: 'Työkuorman yhteenveto', planned: 'Suunnitellut tunnit', actual: 'Toteutuneet tunnit',
     progress: 'Tiimin työkuorma', recentActivity: 'Viimeisimmät tapahtumat', notifications: 'Ilmoitukset',
     markRead: 'Merkitse luetuksi', noNotifications: 'Kaikki ajan tasalla.', chatTitle: 'Apu suunnitteluun',
-    chatSub: 'Pyydä työvuoroihin ehdotus. Shifty tarkistaa osaamiset ja päällekkäisyydet ennen hyväksyntää.',
+    chatSub: 'Pyydä työvuoroihin ehdotus. Shifty tarkistaa reitit, lounastauot ja päällekkäisyydet ennen hyväksyntää.',
     askAi: 'Pyydä Shiftyä ehdottamaan tasapainoista vuorojakoa…', send: 'Lähetä', applying: 'Hyväksy ehdotus',
     aiIntro: 'Kokeile: ”Ehdota sijaista huomisaamulle” tai ”Suunnittele ensi viikolle tasainen jako.”',
     noAi: 'AI-suunnittelijaa ei ole vielä yhdistetty. Pyydä demon ylläpitäjää lisäämään palvelimen LLM-avain.',
@@ -105,20 +105,19 @@ export function initialLanguage(): Language {
   return navigator.language.toLowerCase().startsWith('fi') ? 'fi' : 'en'
 }
 
-export function displaySkill(skill: string, language: Language) {
-  const finnish: Record<string, string> = {
-    'Office care': 'Toimistosiivous',
-    'Home care': 'Kotisiivous',
-    'Floor care': 'Lattianhoito',
-    'Window care': 'Ikkunanpesu',
-    'Eco products': 'Ekologiset tuotteet',
-    'Key holder': 'Avainvastuu',
-  }
-  return language === 'fi' ? (finnish[skill] ?? skill) : skill
+export function formatTime(value: string, language: Language) {
+  const date = new Date(value)
+  if (language === 'fi')
+    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+  return new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(date)
 }
 
-export function formatTime(value: string) {
-  return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date(value))
+export function formatTimeRange(startsAt: string, endsAt: string, language: Language) {
+  return `${formatTime(startsAt, language)} – ${formatTime(endsAt, language)}`
 }
 
 export function formatDay(

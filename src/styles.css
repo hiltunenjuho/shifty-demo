@@ -15,9 +15,9 @@
   --muted: #71686b;
   --subtle: #8a7e81;
   --line: #e9e3dd;
-  --wine: #782b42;
-  --wine-deep: #542032;
-  --wine-pale: #f4e8e9;
+  --wine: #991b1b;
+  --wine-deep: #7f1d1d;
+  --wine-pale: #fef2f2;
   --sage: #8da194;
   --sage-deep: #556d61;
   --sage-pale: #eaf0e9;
@@ -39,9 +39,9 @@
   --muted: #b1a7aa;
   --subtle: #8f8588;
   --line: #403b40;
-  --wine: #c07988;
-  --wine-deep: #efd6dc;
-  --wine-pale: #3b2b31;
+  --wine: #f87171;
+  --wine-deep: #fee2e2;
+  --wine-pale: #450a0a;
   --sage: #9cad9d;
   --sage-deep: #cad7cc;
   --sage-pale: #2e3932;
@@ -56,10 +56,11 @@
 html { scroll-behavior: smooth; scroll-padding-top: 92px; }
 body { margin: 0; min-width: 320px; background: var(--paper); color: var(--ink); transition: background .28s ease, color .28s ease; }
 button, input, select { font: inherit; }
+textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { color: inherit; }
 a { color: inherit; text-decoration: none; }
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid rgba(120, 43, 66, .35); outline-offset: 3px; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid color-mix(in srgb, var(--wine) 38%, transparent); outline-offset: 3px; }
 ::selection { color: #fff; background: var(--wine); }
 
 .app-shell { min-height: 100vh; display: flex; flex-direction: column; overflow: clip; }
@@ -68,7 +69,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .page-top-anchor { position: absolute; top: 0; }
 .topbar { height: 78px; display: flex; align-items: center; gap: 30px; padding: 0 clamp(20px, 5.2vw, 82px); position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--paper) 91%, transparent); backdrop-filter: blur(18px); border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent); }
 .brand { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 9px; font-size: 21px; font-weight: 720; letter-spacing: -.065em; }
-.brand-mark { width: 31px; height: 31px; border-radius: 10px; background: var(--wine); color: #fbf3eb; display: inline-flex; justify-content: center; align-items: center; position: relative; font: 17px var(--serif); letter-spacing: 0; box-shadow: 0 4px 11px rgba(120, 43, 66, .18); }
+.brand-logo { width: 31px; height: 31px; border-radius: 10px; object-fit: contain; box-shadow: 0 4px 11px rgba(127, 29, 29, .18); }
+.about-logo { width: 58px; height: 58px; display: block; border-radius: 18px; }
+.brand-mark { width: 31px; height: 31px; border-radius: 10px; background: var(--wine); color: #fbf3eb; display: inline-flex; justify-content: center; align-items: center; position: relative; font: 17px var(--serif); letter-spacing: 0; box-shadow: 0 4px 11px rgba(127, 29, 29, .18); }
 .brand-mark i { position: absolute; width: 5px; height: 5px; border-radius: 100%; background: var(--sage); right: 3px; top: 5px; }
 .brand-period, .title-period { color: var(--wine); }
 .top-tabs { display: flex; align-items: center; gap: 5px; margin-left: clamp(8px, 2.5vw, 38px); height: 100%; }
@@ -1467,4 +1470,94 @@ body { line-height: 1.55; }
   .calendar-period-switch button, .calendar-view-switch button { flex: 1; }
   .inbox-task-button { width: 100%; margin: 8px 0 0 42px; }
   .notice-card { align-items: stretch; }
+}
+
+.calendar-preview-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 2px solid var(--wine);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--wine-pale) 72%, var(--surface));
+  box-shadow: var(--shadow);
+}
+.calendar-preview-banner > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--wine-deep);
+}
+.calendar-preview-banner span { display: grid; gap: 3px; }
+.calendar-preview-banner small { color: var(--muted); line-height: 1.45; }
+.calendar-shift.status-proposed, .month-shift.status-proposed {
+  border: 2px dashed var(--wine);
+  background: repeating-linear-gradient(135deg, var(--wine-pale), var(--wine-pale) 8px, color-mix(in srgb, var(--wine-pale) 50%, var(--surface)) 8px, color-mix(in srgb, var(--wine-pale) 50%, var(--surface)) 16px);
+  color: var(--wine-deep);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--wine) 12%, transparent);
+}
+.calendar-shift.status-lunch, .month-shift.status-lunch {
+  border-color: #b45309;
+  color: #92400e;
+  background: #fffbeb;
+}
+:root[data-theme="dark"] .calendar-shift.status-lunch,
+:root[data-theme="dark"] .month-shift.status-lunch { color: #fde68a; background: #451a03; }
+.worker-day-summary, .route-impact { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.suggestion-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.suggestion-actions .apply-button { margin: 0; }
+.coordinate-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ai-preview-button { width: 100%; margin-bottom: 7px; }
+
+@media (max-width: 780px) {
+  html, body { overflow-x: hidden; }
+  .app-shell button { min-height: 44px; }
+  .topbar { height: 68px; padding: 0 14px; gap: 10px; }
+  .brand-logo { width: 34px; height: 34px; }
+  .brand { gap: 7px; font-size: 19px; }
+  .top-actions { gap: 5px; }
+  .icon-switch, .menu-toggle, .quiet-icon, .game-mode-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .main-wrap { width: min(100% - 28px, 1190px); }
+  .primary-button, .outline-button, .danger-button, .hero-button,
+  .quiet-action, .text-button, .modal-actions button, .dropdown-menu button,
+  .dropdown-menu a, .assistant-quick-actions button, .worker-decision-data button {
+    min-height: 44px;
+  }
+  .calendar-preview-banner { align-items: stretch; flex-direction: column; }
+  .calendar-preview-banner .button-row { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .weekly-calendar-scroll { max-width: 100%; overscroll-behavior-inline: contain; }
+  .month-calendar { min-width: 665px; }
+  .month-shift { min-height: 38px; padding: 6px; }
+  .planning-calendar, .assistant-layout, .schedule-calendar-workspace,
+  .workspace-body-content, .panel { min-width: 0; max-width: 100%; }
+  .modal-backdrop { align-items: flex-end; padding: 0; }
+  .modal-card { width: 100%; max-height: calc(100dvh - 12px); border-radius: 18px 18px 0 0; overflow-y: auto; }
+  .modal-head { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+  .modal-body { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 560px) {
+  .top-tabs { top: 67px; padding: 4px 8px; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .top-tab { min-width: max-content; min-height: 44px; padding: 0 11px; }
+  .main-wrap { padding-top: 64px; }
+  .workspace-heading h1 { font-size: clamp(34px, 11vw, 48px); }
+  .workspace-heading { padding-bottom: 23px; }
+  .calendar-toolbar { display: grid; grid-template-columns: 1fr; }
+  .calendar-week-picker { width: 100%; justify-content: space-between; }
+  .calendar-view-switch { display: flex; }
+  .calendar-filters select, .modal-form input, .modal-form select, .modal-form textarea { min-height: 44px; width: 100%; max-width: 100%; }
+  .coordinate-pair, .modal-form .form-grid, .modal-form > .site-primary-fields { grid-template-columns: 1fr; }
+  .suggestion-actions { display: grid; grid-template-columns: 1fr; }
+  .suggestion-actions button { width: 100%; }
+  .calendar-preview-banner .button-row { grid-template-columns: 1fr; }
+  .auth-copy h1 { font-size: 42px; }
+  .auth-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .auth-card { min-width: 0; width: 100%; }
+  .demo-role-card { min-height: 76px; }
+  .auth-art { height: 190px; }
 }

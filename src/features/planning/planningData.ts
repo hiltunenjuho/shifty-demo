@@ -1,4 +1,4 @@
-import type { AvailabilityEntry, Shift, Worker } from '../../types'
+import type { AvailabilityEntry, Shift } from '../../types'
 
 export function startOfWeek(value: Date | string) {
   const date = typeof value === 'string' ? new Date(value) : new Date(value)
@@ -7,7 +7,6 @@ export function startOfWeek(value: Date | string) {
   date.setDate(date.getDate() - (day === 0 ? 6 : day - 1))
   return date
 }
-
 export function shiftsInWeek(shifts: Shift[], week: Date) {
   const start = startOfWeek(week)
   const end = new Date(start)
@@ -19,7 +18,7 @@ export function shiftsInWeek(shifts: Shift[], week: Date) {
 }
 
 export function workerWeekLoad(workerId: string, shifts: Shift[], week: Date) {
-  const items = shiftsInWeek(shifts, week).filter(shift => shift.workerId === workerId)
+  const items = shiftsInWeek(shifts, week).filter(shift => shift.workerId === workerId && shift.kind === 'work')
   const hours = items.reduce((total, shift) =>
     total + (new Date(shift.endsAt).getTime() - new Date(shift.startsAt).getTime()) / 3600000, 0)
   return { count: items.length, hours: Math.round(hours * 10) / 10 }
@@ -53,8 +52,4 @@ export function workerIsAvailable(
     new Date(entry.startsAt).getTime() < endsAt.getTime() &&
     new Date(entry.endsAt).getTime() > startsAt.getTime(),
   )
-}
-
-export function workerFitsSkill(worker: Worker, requiredSkills: string[]) {
-  return requiredSkills.every(skill => worker.skills.includes(skill))
 }

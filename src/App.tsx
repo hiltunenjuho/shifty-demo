@@ -11,7 +11,7 @@ import type {
   ActivityEntry, AuthResponse, AvailabilityEntry, Notice, Shift, ShiftInput, Site, Summary, Suggestion, Worker,
 } from './types'
 import {
-  displaySkill, formatDay, formatTime, initialLanguage, words as translations,
+  formatDay, formatTime, formatTimeRange, initialLanguage, words as translations,
   type Language, type Translation,
 } from './i18n'
 import { ScenarioCatalogView, ScenarioPanel, type ScenarioAiProposal } from './features/scenarios/ScenarioPanel'
@@ -126,6 +126,10 @@ function pendingRows(draft: PendingShift): Shift[] {
       clockedOutAt: null,
       pending: true,
       draftId: draft.id,
+      kind: 'work',
+      siteArea: '',
+      travelMinutesFromPrevious: 0,
+      travelKmFromPrevious: 0,
     }
   })
 }
@@ -185,13 +189,14 @@ function App() {
   const [gameNotice, setGameNotice] = useState<Notice | null>(null)
   const [activity, setActivity] = useState<ActivityEntry[]>([])
   const [analytics, setAnalytics] = useState<Awaited<ReturnType<typeof api.analytics>> | null>(null)
-  const [pendingCover, setPendingCover] = useState<{ shiftId: string; candidates: Array<{ id: string; name: string; skills: string[] }> } | null>(null)
+  const [pendingCover, setPendingCover] = useState<{ shiftId: string; candidates: Array<{ id: string; name: string }> } | null>(null)
   const [editingShift, setEditingShift] = useState<Shift | null>(null)
   const [aiMessages, setAiMessages] = useState<Array<{ role: 'assistant' | 'user'; text: string }>>([])
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const [scenarioAiProposal, setScenarioAiProposal] = useState<ScenarioAiProposal | null>(null)
   const [scenarioAiLoading, setScenarioAiLoading] = useState(false)
   const [scenarioAiError, setScenarioAiError] = useState('')
+  const [previewSource, setPreviewSource] = useState<'assistant' | 'scenario' | null>(null)
   const [tutorialStep, setTutorialStep] = useState<number | null>(null)
   const [scenario, setScenario] = useState<ScenarioState | null>(null)
   const languageRef = useRef(language)
@@ -414,6 +419,45 @@ function App() {
 
   const upcoming = useMemo(() => shifts.filter(shift => shift.status !== 'cancelled')
     .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()), [shifts])
+  const previewSuggestions = previewSource === 'scenario' && scenarioAiProposal
+    ? [scenarioAiProposal.suggestion]
+    : previewSource === 'assistant' ? suggestions : []
+  const calendarShifts = useMemo(() => {
+    if (!previewSource || !previewSuggestions.length)
+      return upcoming
+    const next = upcoming.map(shift => {
+      const proposal = previewSuggestions.find(item => item.shiftId === shift.id ||
+        (item.planMode === 'cover' && item.siteId === shift.siteId &&
+          item.startsAt === shift.startsAt && item.endsAt === shift.endsAt))
+      if (!proposal)
+        return shift
+      const worker = workers.find(item => item.id === proposal.workerId)
+      const site = sites.find(item => item.id === proposal.siteId)
+      return {
+        ...shift,
+        workerId: proposal.workerId, workerName: worker?.name ?? shift.workerName,
+        siteId: proposal.siteId, siteName: site?.name ?? shift.siteName,
+        siteAddress: site?.address ?? shift.siteAddress, siteArea: site?.area ?? shift.siteArea,
+        startsAt: proposal.startsAt, endsAt: proposal.endsAt,
+        status: 'proposed', note: proposal.reason,
+      }
+    })
+    previewSuggestions.filter(item => !item.shiftId && !item.planMode?.includes('cover')).forEach((proposal, index) => {
+      const worker = workers.find(item => item.id === proposal.workerId)
+      const site = sites.find(item => item.id === proposal.siteId)
+      if (!site)
+        return
+      next.push({
+        id: `proposed-${index}`, workerId: proposal.workerId,
+        workerName: worker?.name ?? t('worker'), siteId: proposal.siteId,
+        siteName: site.name, siteAddress: site.address, startsAt: proposal.startsAt,
+        endsAt: proposal.endsAt, status: 'proposed', note: proposal.reason, checklist: [],
+        recurrenceGroup: null, clockedInAt: null, clockedOutAt: null, kind: 'work',
+        siteArea: site.area, travelMinutesFromPrevious: 0, travelKmFromPrevious: 0,
+      })
+    })
+    return next.sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())
+  }, [previewSource, previewSuggestions, sites, upcoming, workers, t])
 
   function signOut() {
     sessionStorage.removeItem('shifty-session')
@@ -432,6 +476,7 @@ function App() {
     setSuggestions([])
     setScenarioAiProposal(null)
     setScenarioAiError('')
+    setPreviewSource(null)
     setTutorialStep(null)
     setScenario(null)
     setModal(null)
@@ -577,6 +622,7 @@ function App() {
     try {
       const result = await api.applyPlan(auth.token, suggestions)
       setSuggestions([])
+      setPreviewSource(null)
       await refresh(auth.token, auth.username)
       setNotice(language === 'fi' ? `${result.created} ehdotettua vuoroa tallennettu.` : `${result.created} suggested shifts saved.`)
     } catch (reason) {
@@ -589,9 +635,8 @@ function App() {
     if (!auth)
       return
     const form = new FormData(event.currentTarget)
-    const selected = form.getAll('skill').map(String)
     try {
-      await api.addWorker(auth.token, String(form.get('name') || ''), selected)
+      await api.addWorker(auth.token, String(form.get('name') || ''))
       setModal(null)
       await refresh(auth.token, auth.username)
       setNotice(language === 'fi' ? 'Tiimin jäsen lisätty.' : 'Team member added.')
@@ -612,7 +657,9 @@ function App() {
         address: String(form.get('address') || ''),
         visitNotes: String(form.get('visitNotes') || ''),
         checklist,
-        requiredSkills: form.getAll('requiredSkill').map(String),
+        area: String(form.get('area') || 'Keskusta'),
+        latitude: Number(form.get('latitude') || 60.1699),
+        longitude: Number(form.get('longitude') || 24.9384),
       })
       setModal(null)
       await refresh(auth.token, auth.username)
@@ -780,10 +827,30 @@ function App() {
       const result = await api.solveScenario(
         auth.token, scenario.id, start?.toISOString(), end?.toISOString(),
       )
-      await refresh(auth.token, auth.username)
+      setScenarioAiProposal({
+        action: result.action,
+        shiftId: result.shiftId ?? undefined,
+        siteId: result.siteId,
+        workerId: result.workerId,
+        startsAt: result.startsAt,
+        endsAt: result.endsAt,
+        reason: result.reason,
+        suggestion: {
+          workerId: result.workerId,
+          siteId: result.siteId,
+          startsAt: result.startsAt,
+          endsAt: result.endsAt,
+          reason: result.reason,
+          planMode: result.action === 'create-shift' ? 'single' : 'move',
+          shiftId: result.shiftId,
+          travelKmImprovement: 0,
+          travelMinutesImprovement: 0,
+          lunchMinutes: 30,
+        },
+      })
       setNotice(language === 'fi'
-        ? `Tilanne ratkaistiin ja kalenteri päivitettiin. ${result.usedFallback ? 'Ratkaisu tarkistettiin sääntömoottorilla.' : 'AI:n valinta validoitiin palvelimella.'}`
-        : `The situation is solved and the calendar is updated. ${result.usedFallback ? 'The solution was checked by the rule engine.' : 'The AI choice was validated by the server.'}`)
+        ? `Ratkaisuehdotus on valmis. Esikatsele muutos kalenterissa ennen hyväksyntää. ${result.usedFallback ? 'Sääntömoottori tarkisti ehdotuksen.' : 'Palvelin validoi AI-valinnan.'}`
+        : `The proposal is ready. Preview it in the calendar before approval. ${result.usedFallback ? 'The rule engine checked it.' : 'The server validated the AI choice.'}`)
     } catch (reason) {
       setScenarioAiError(reason instanceof Error ? reason.message : (language === 'fi'
         ? 'AI-ratkaisua ei voitu hakea. Voit ratkaista tilanteen suoraan kalenterissa.'
@@ -799,9 +866,7 @@ function App() {
     setScenarioAiLoading(true)
     setScenarioAiError('')
     try {
-      if (scenarioAiProposal.action === 'reassign-shift' && scenarioAiProposal.shiftId)
-        await api.reassign(auth.token, scenarioAiProposal.shiftId, scenarioAiProposal.workerId)
-      else if (scenarioAiProposal.action === 'move-shift' && scenarioAiProposal.shiftId) {
+      if (scenarioAiProposal.shiftId) {
         const target = shifts.find(item => item.id === scenarioAiProposal.shiftId)
         if (!target)
           throw new Error('The target shift no longer exists.')
@@ -816,6 +881,7 @@ function App() {
         await api.applyPlan(auth.token, [scenarioAiProposal.suggestion])
       }
       setScenarioAiProposal(null)
+      setPreviewSource(null)
       await refresh(auth.token, auth.username)
       setNotice(language === 'fi' ? 'AI-ratkaisu hyväksyttiin ja skenaario tarkistetaan.' : 'AI solution approved. The scenario is being verified.')
     } catch (reason) {
@@ -877,8 +943,8 @@ function App() {
       <a className="skip-link" href="#main-content">{language === 'fi' ? 'Siirry sisältöön' : 'Skip to content'}</a>
       <header className="topbar">
         <a className="brand" href="#top" onClick={() => selectTab(manager ? 'overview' : 'aino')} aria-label="Shifty home">
-          <span className="brand-mark"><span>S</span><i /></span>
-          <span>shifty<span className="brand-period">.</span></span>
+          <img className="brand-logo" src="/shifty-mark.svg" alt="" />
+          <span>shifty</span>
         </a>
         {auth && <nav className="top-tabs" aria-label={language === 'fi' ? 'Päänavigaatio' : 'Main navigation'}>
           {mainTabs.map(item => (
@@ -1010,16 +1076,19 @@ function App() {
               onSelect={startScenario} onSolve={solveScenario} onCalendar={() => selectTab('schedule')}
               onAino={() => void switchDemoRole()} onReset={resetScenario}
               onAskAi={() => void requestScenarioAi()} onAcceptAi={() => void acceptScenarioAi()}
+              onPreviewAi={() => { setPreviewSource('scenario'); selectTab('schedule') }}
               aiProposal={scenarioAiProposal} aiLoading={scenarioAiLoading} aiError={scenarioAiError}
             />}
             <div className="workspace-body-content">
             {(tab === 'scenario' || tab === 'solution') && manager && scenario && <Schedule
-              shifts={upcoming} sites={sites} availability={availability} language={language} t={t} onShift={() => { setEditingShift(null); setModal('shift') }}
+              shifts={calendarShifts} sites={sites} availability={availability} language={language} t={t} onShift={() => { setEditingShift(null); setModal('shift') }}
               onAbsence={reportAbsence} onClock={clockShift} onChecklist={toggleChecklist}
               onEdit={shift => { setEditingShift(shift); setModal('shift') }} onCancelShift={cancelShift}
               pendingCover={pendingCover} onCover={chooseCover} onDismissCover={() => setPendingCover(null)}
               manager={manager} workerId={auth.workerId} workers={workers} isOnline={isOnline} syncingDrafts={syncingDrafts}
               onRetryDrafts={() => setSyncVersion(version => version + 1)} onRemoveDraft={removeDraft}
+              previewing={Boolean(previewSource)} onAcceptPreview={() => void (previewSource === 'scenario' ? acceptScenarioAi() : applySuggestions())}
+              onDismissPreview={() => setPreviewSource(null)}
             />}
             {tab === 'aino' && <AinoView
               language={language} shifts={upcoming} workerName="Aino Laine"
@@ -1032,12 +1101,14 @@ function App() {
               onAbsence={reportAbsence} onClock={clockShift} manager={manager} workerId={auth.workerId}
             />}
             {tab === 'schedule' && <Schedule
-              shifts={upcoming} sites={sites} availability={availability} language={language} t={t} onShift={() => { setEditingShift(null); setModal('shift') }}
+              shifts={calendarShifts} sites={sites} availability={availability} language={language} t={t} onShift={() => { setEditingShift(null); setModal('shift') }}
               onAbsence={reportAbsence} onClock={clockShift} onChecklist={toggleChecklist}
               onEdit={shift => { setEditingShift(shift); setModal('shift') }} onCancelShift={cancelShift}
               pendingCover={pendingCover} onCover={chooseCover} onDismissCover={() => setPendingCover(null)}
               manager={manager} workerId={auth.workerId} workers={workers} isOnline={isOnline} syncingDrafts={syncingDrafts}
               onRetryDrafts={() => setSyncVersion(version => version + 1)} onRemoveDraft={removeDraft}
+              previewing={Boolean(previewSource)} onAcceptPreview={() => void (previewSource === 'scenario' ? acceptScenarioAi() : applySuggestions())}
+              onDismissPreview={() => setPreviewSource(null)}
             />}
             {tab === 'team' && <Team
               workers={workers} sites={sites} availability={availability} language={language} t={t}
@@ -1048,6 +1119,8 @@ function App() {
             {tab === 'assistant' && <Assistant
               language={language} t={t} messages={aiMessages} suggestions={suggestions}
               workers={workers} sites={sites} onSend={sendAssistant} onApply={applySuggestions}
+              shifts={upcoming}
+              onPreview={() => { setPreviewSource('assistant'); selectTab('schedule') }}
             />}
             {tab === 'activity' && <ActivityView entries={activity} language={language} t={t} />}
             {tab === 'inbox' && <Inbox notices={inboxNotices} language={language} t={t} onRead={readNotice} hasScenario={Boolean(scenario)} onOpenScenario={() => {
@@ -1298,7 +1371,7 @@ function Overview({
             const isAway = availability.some(item => item.workerId === worker.id && !item.isAvailable &&
               new Date(item.startsAt).getTime() <= Date.now() && new Date(item.endsAt).getTime() > Date.now())
             return <div className="team-mini" key={worker.id}>
-            <Avatar name={worker.name} index={index} /><div className="mini-person"><b>{worker.name}</b><small>{worker.skills[0] ? displaySkill(worker.skills[0], language) : t('worker')}</small></div>
+            <Avatar name={worker.name} index={index} /><div className="mini-person"><b>{worker.name}</b><small>{t('worker')}</small></div>
             <span className={`presence-dot ${isAway ? 'away' : ''}`} />
           </div>
           })}
@@ -1318,11 +1391,11 @@ function ShiftRow({ shift, language, t, onAbsence, onClock, manager, workerId, c
       : shift.status === 'completed' ? t('completed') : t('plannedStatus')
   const action = shift.status === 'planned' ? t('clockIn') : shift.status === 'in-progress' ? t('clockOut') : null
   return <article className={`shift-row ${compact ? 'compact-row' : ''} ${shift.pending ? 'pending-row' : ''}`}>
-    <div className="shift-time"><strong>{formatTime(shift.startsAt)}</strong><span>{formatDay(shift.startsAt, language, { weekday: 'short', day: 'numeric' })}</span></div>
+    <div className="shift-time"><strong>{formatTime(shift.startsAt, language)}</strong><span>{formatDay(shift.startsAt, language, { weekday: 'short', day: 'numeric' })}</span></div>
     <div className="shift-separator"><span /></div>
     <div className="shift-main">
       <div className="shift-title-line"><h3>{shift.siteName}</h3><span className={`status-pill status-${shift.status}`}>{statusLabel}</span></div>
-      <p>{shift.workerName} <span className="middot">·</span> {formatTime(shift.startsAt)}–{formatTime(shift.endsAt)}</p>
+      <p>{shift.workerName} <span className="middot">·</span> {formatTimeRange(shift.startsAt, shift.endsAt, language)}</p>
       {!compact && <span className="shift-address">{shift.siteAddress}</span>}
       {shift.checklist?.length > 0 && <div className="shift-task-preview"><ListChecks size={13} />{shift.checklist.filter(item => item.done).length}/{shift.checklist.length} {t('checklist').toLowerCase()}</div>}
     </div>
@@ -1334,22 +1407,29 @@ function ShiftRow({ shift, language, t, onAbsence, onClock, manager, workerId, c
   </article>
 }
 
-function Schedule({ shifts, sites, availability, language, t, onShift, pendingCover, onCover, onDismissCover, manager, workers, onEdit }: {
+function Schedule({ shifts, sites, availability, language, t, onShift, pendingCover, onCover, onDismissCover, manager, workers, onEdit, previewing, onAcceptPreview, onDismissPreview }: {
   shifts: Shift[]; sites: Site[]; availability: AvailabilityEntry[]; language: Language; t: (key: keyof typeof translations.en) => string
   onShift: () => void; onAbsence: (shift: Shift) => void; onClock: (shift: Shift, action: 'start' | 'stop') => void
   onChecklist: (shift: Shift, itemId: string, done: boolean) => void
-  pendingCover: { shiftId: string; candidates: Array<{ id: string; name: string; skills: string[] }> } | null
+  pendingCover: { shiftId: string; candidates: Array<{ id: string; name: string }> } | null
   onCover: (workerId: string) => void; onDismissCover: () => void; manager: boolean; workerId: string | null; workers: Worker[]
   onEdit: (shift: Shift) => void; onCancelShift: (shift: Shift) => void
   isOnline: boolean; syncingDrafts: boolean; onRetryDrafts: () => void; onRemoveDraft: (draftId: string) => void
+  previewing: boolean; onAcceptPreview: () => void; onDismissPreview: () => void
 }) {
   const coverShift = pendingCover ? shifts.find(shift => shift.id === pendingCover.shiftId) : undefined
-  const coverSite = coverShift ? sites.find(site => site.id === coverShift.siteId) : undefined
   const candidateWorkers = pendingCover
     ? workers.filter(worker => pendingCover.candidates.some(candidate => candidate.id === worker.id))
     : []
 
   return <div className="schedule-calendar-workspace">
+    {previewing && <div className="calendar-preview-banner" role="status">
+      <div><Sparkles size={18} /><span><b>{language === 'fi' ? 'Ehdotus näkyy korostettuna kalenterissa' : 'The proposal is highlighted in the calendar'}</b><small>{language === 'fi' ? 'Tarkista uusien ja siirrettyjen vuorojen ajat, reitit ja lounastauot ennen tallentamista.' : 'Review new and moved shifts, routes and lunches before saving.'}</small></span></div>
+      <div className="button-row">
+        <button className="outline-button" onClick={onDismissPreview}>{language === 'fi' ? 'Hylkää esikatselu' : 'Discard preview'}</button>
+        <button className="primary-button" onClick={onAcceptPreview}><Check size={15} />{language === 'fi' ? 'Hyväksy muutokset' : 'Approve changes'}</button>
+      </div>
+    </div>}
     <div className="schedule-page-actions">
       <div><p className="eyebrow small">{language === 'fi' ? 'VIIKKOSUUNNITTELU' : 'WEEKLY PLANNING'}</p><h2>{language === 'fi' ? 'Yksi viikko, kaksi näkökulmaa' : 'One week, two clear views'}</h2></div>
       {manager && <button className="primary-button" onClick={onShift} data-tour="new-shift" title={language === 'fi' ? 'Avaa lomake uuden tarkistetun vuoron luomiseen' : 'Open a form to create a validated shift'}><Plus size={15} />{t('newShift')}</button>}
@@ -1366,7 +1446,7 @@ function Schedule({ shifts, sites, availability, language, t, onShift, pendingCo
       {coverShift && candidateWorkers.length ? <WorkerDecisionData
         compact language={language} workers={candidateWorkers} shifts={shifts} availability={availability}
         startsAt={new Date(coverShift.startsAt)} endsAt={new Date(coverShift.endsAt)}
-        requiredSkills={coverSite?.requiredSkills ?? []} ignoredShiftId={coverShift.id} onSelect={onCover}
+        ignoredShiftId={coverShift.id} onSelect={onCover}
       /> : <p className="empty-candidates">{t('noCandidates')}</p>}
     </div>}
   </div>
@@ -1378,7 +1458,7 @@ function Team({ workers, sites, availability, language, t, manager, isDemo, onAd
   onAvailability: () => void; onInvite: () => void
 }) {
   return <div className="team-layout">
-    <div className="team-toolbar"><div><p className="eyebrow small">{t('teamMembers')} · {workers.length}</p><h2>{language === 'fi' ? 'Tiimin osaaminen' : 'Team skills'}</h2></div>
+    <div className="team-toolbar"><div><p className="eyebrow small">{t('teamMembers')} · {workers.length}</p><h2>{language === 'fi' ? 'Tiimi ja työpäivät' : 'People and workdays'}</h2></div>
       {manager && <div className="button-row"><button className="outline-button" onClick={onAvailability}><CalendarDays size={15} />{t('availability')}</button>{!isDemo && <button className="outline-button" onClick={onInvite}><Plus size={15} />{t('inviteMember')}</button>}<button className="primary-button" onClick={onAdd}><Plus size={16} />{t('addWorker')}</button></div>}
     </div>
     <div className="workers-grid">
@@ -1387,7 +1467,7 @@ function Team({ workers, sites, availability, language, t, manager, isDemo, onAd
         return <article className="worker-card" key={worker.id}>
           <div className="worker-card-top"><Avatar name={worker.name} index={index} large /><span className={`availability-state ${away ? 'is-away' : ''}`}><i />{away ? t('unavailable') : t('available')}</span></div>
           <h3>{worker.name}</h3><p className="worker-subtitle">{t('worker')}</p>
-          <div className="skill-list">{worker.skills.map(skill => <span className="skill-chip" key={skill}>{displaySkill(skill, language)}</span>)}</div>
+          <div className="worker-day-summary"><Clock3 size={14} />{language === 'fi' ? 'Reitit, siirtymät ja lounas tarkistettuina' : 'Routes, travel and lunch checked'}</div>
           <div className="worker-card-foot"><span><CalendarDays size={14} />{worker.upcomingCount} {t('upcomingCount')}</span><span className="worker-next">{worker.nextShift ? formatDay(worker.nextShift, language, { weekday: 'short', day: 'numeric' }) : '—'}</span></div>
         </article>
       })}
@@ -1399,7 +1479,7 @@ function Team({ workers, sites, availability, language, t, manager, isDemo, onAd
       <div className="sites-grid">
         {sites.map((site, index) => <article className="site-card" key={site.id}>
           <div className={`site-art site-art-${index % 3}`}><span>{String(index + 1).padStart(2, '0')}</span><div className="site-art-lines"><i /><i /><i /></div></div>
-          <div className="site-copy"><h3>{site.name}</h3><p>{site.address}</p><div className="site-meta"><span><ListChecks size={14} />{site.checklist.length} {language === 'fi' ? 'tehtävää' : 'tasks'}</span><span>{site.requiredSkills[0] && displaySkill(site.requiredSkills[0], language)}</span></div></div>
+          <div className="site-copy"><h3>{site.name}</h3><p>{site.address}</p><div className="site-meta"><span><ListChecks size={14} />{site.checklist.length} {language === 'fi' ? 'tehtävää' : 'tasks'}</span><span>{site.area}</span></div></div>
           {site.visitNotes && <div className="site-note"><Info size={14} />{site.visitNotes}</div>}
         </article>)}
       </div>
@@ -1473,10 +1553,11 @@ function InsightStat({ icon, label, value, detail }: { icon: ReactNode; label: s
   return <div className="insight-stat"><div className="insight-stat-icon">{icon}</div><span>{label}</span><strong>{value}</strong><small>{detail}</small></div>
 }
 
-function Assistant({ language, t, messages, suggestions, workers, sites, onSend, onApply }: {
+function Assistant({ language, t, messages, suggestions, workers, sites, shifts, onSend, onApply, onPreview }: {
   language: Language; t: (key: keyof typeof translations.en) => string
   messages: Array<{ role: 'assistant' | 'user'; text: string }>; suggestions: Suggestion[]
-  workers: Worker[]; sites: Site[]; onSend: (message: string) => void; onApply: () => void
+  workers: Worker[]; sites: Site[]; shifts: Shift[]; onSend: (message: string) => void; onApply: () => void
+  onPreview: () => void
 }) {
   const [message, setMessage] = useState('')
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -1506,9 +1587,10 @@ function Assistant({ language, t, messages, suggestions, workers, sites, onSend,
           {suggestions.map((suggestion, index) => {
             const worker = workers.find(item => item.id === suggestion.workerId)
             const site = sites.find(item => item.id === suggestion.siteId)
-            return <div className="suggestion-row" key={`${suggestion.startsAt}-${index}`}><span className="suggestion-time">{formatDay(suggestion.startsAt, language, { weekday: 'short', day: 'numeric' })}<small>{formatTime(suggestion.startsAt)}</small></span><span><b>{site?.name || (language === 'fi' ? 'Kohde' : 'Site')}</b><small>{worker?.name || (language === 'fi' ? 'Tiimin jäsen' : 'Team member')} · {suggestion.reason}</small></span></div>
+            const previous = suggestion.shiftId ? shifts.find(item => item.id === suggestion.shiftId) : undefined
+            return <div className="suggestion-row" key={`${suggestion.startsAt}-${index}`}><span className="suggestion-time">{formatDay(suggestion.startsAt, language, { weekday: 'short', day: 'numeric' })}<small>{formatTime(suggestion.startsAt, language)}</small></span><span><b>{previous ? `${previous.siteName} → ${site?.name ?? previous.siteName}` : site?.name || (language === 'fi' ? 'Kohde' : 'Site')}</b><small>{previous && previous.workerId !== suggestion.workerId ? `${previous.workerName} → ` : ''}{worker?.name || (language === 'fi' ? 'Tiimin jäsen' : 'Team member')} · {suggestion.reason}</small>{suggestion.travelMinutesImprovement > 0 && <small className="route-impact">-{suggestion.travelMinutesImprovement} min · -{suggestion.travelKmImprovement} km · {suggestion.lunchMinutes} min {language === 'fi' ? 'lounas' : 'lunch'}</small>}</span></div>
           })}
-          <button className="primary-button apply-button" onClick={onApply}><Check size={16} />{t('applying')}</button>
+          <div className="suggestion-actions"><button className="outline-button" onClick={onPreview}><CalendarDays size={16} />{language === 'fi' ? 'Esikatsele kalenterissa' : 'Preview in calendar'}</button><button className="primary-button apply-button" onClick={onApply}><Check size={16} />{t('applying')}</button></div>
         </div>}
       </div>
       <form className="chat-composer" onSubmit={submit}>
@@ -1519,7 +1601,7 @@ function Assistant({ language, t, messages, suggestions, workers, sites, onSend,
     </section>
     <aside className="panel assistant-side"><div className="sparkle-orbit"><Sparkles size={22} /><span /><i /></div><p className="eyebrow small">{language === 'fi' ? 'EHDOTA, ÄLÄ PÄÄTÄ' : 'A HELPER, NOT THE BOSS'}</p>
       <h3>{language === 'fi' ? 'Sinä pidät ohjat.' : 'You stay in control.'}</h3>
-      <p>{language === 'fi' ? 'Apuri ehdottaa vuorojakoa. Se tarkistaa osaamiset ja päällekkäisyydet, mutta ei muuta työvuoroja ilman hyväksyntääsi.' : 'The assistant checks skills and schedule conflicts. Nothing changes until you choose to approve a suggestion.'}</p>
+      <p>{language === 'fi' ? 'Apuri tarkistaa saatavuuden, reittien pituudet, lounastauot ja päällekkäisyydet. Kalenteri ei muutu ennen hyväksyntääsi.' : 'The assistant checks availability, route distance, lunches and overlaps. The calendar does not change until you approve.'}</p>
       <div className="assistant-side-rule" /><div className="assistant-side-note"><LockKeyhole size={15} />{language === 'fi' ? 'API-avain pysyy palvelimella.' : 'The provider key stays on the server.'}</div>
     </aside>
   </div>
@@ -1592,12 +1674,12 @@ function ShiftForm({ shift, sites, workers, shifts, availability, language, t, o
     }, repeat ? Number(form.get('weeks')) : 1, shift?.id)
   }
   return <form className="modal-form" onSubmit={submit}>
-    <label>{t('site')}<select name="siteId" required value={siteId} onChange={event => setSiteId(event.target.value)}><option value="" disabled>{t('selectSite')}</option>{sites.map(site => <option value={site.id} key={site.id}>{site.name} · {site.requiredSkills.map(skill => displaySkill(skill, language)).join(', ')}</option>)}</select></label>
-    <label>{t('cleaner')}<select name="workerId" value={workerId} onChange={event => setWorkerId(event.target.value)}><option value="">{t('unassigned')}</option>{workers.map(worker => <option value={worker.id} key={worker.id}>{worker.name} · {worker.skills[0] ? displaySkill(worker.skills[0], language) : t('worker')}</option>)}</select></label>
+    <label>{t('site')}<select name="siteId" required value={siteId} onChange={event => setSiteId(event.target.value)}><option value="" disabled>{t('selectSite')}</option>{sites.map(site => <option value={site.id} key={site.id}>{site.name} · {site.area}</option>)}</select></label>
+    <label>{t('cleaner')}<select name="workerId" value={workerId} onChange={event => setWorkerId(event.target.value)}><option value="">{t('unassigned')}</option>{workers.map(worker => <option value={worker.id} key={worker.id}>{worker.name}</option>)}</select></label>
     <div className="form-grid"><label>{t('date')}<input type="date" name="date" value={date} onChange={event => setDate(event.target.value)} required /></label><label>{language === 'fi' ? 'Kesto' : 'Hours'}<div className="time-pair"><input type="time" name="start" value={startTime} onChange={event => setStartTime(event.target.value)} required aria-label={t('start')} /><span>—</span><input type="time" name="end" value={endTime} onChange={event => setEndTime(event.target.value)} required aria-label={t('end')} /></div></label></div>
     {!Number.isNaN(selectedStart.getTime()) && selectedSite && <WorkerDecisionData
       language={language} workers={workers} shifts={shifts} availability={availability}
-      startsAt={selectedStart} endsAt={selectedEnd} requiredSkills={selectedSite.requiredSkills}
+      startsAt={selectedStart} endsAt={selectedEnd}
       ignoredShiftId={shift?.id} selectedWorkerId={workerId} onSelect={setWorkerId}
     />}
     <label>{t('note')}<input name="note" maxLength={180} defaultValue={shift?.note || ''} placeholder={language === 'fi' ? 'Esim. avain noudetaan toimistolta' : 'e.g. Pick up keys at the office'} /></label>
@@ -1611,10 +1693,8 @@ function ShiftForm({ shift, sites, workers, shifts, availability, language, t, o
 function WorkerForm({ language, t, onSubmit, onCancel }: {
   language: Language; t: (key: keyof typeof translations.en) => string; onSubmit: (event: FormEvent<HTMLFormElement>) => void; onCancel: () => void
 }) {
-  const options = ['Office care', 'Home care', 'Floor care', 'Window care', 'Eco products', 'Key holder']
   return <form className="modal-form" onSubmit={onSubmit}>
     <label>{t('addName')}<input name="name" required maxLength={80} data-autofocus placeholder={language === 'fi' ? 'Esimerkkihenkilö' : 'Fictional team member'} /></label>
-    <fieldset className="skills-field"><legend>{t('skills')}</legend><div className="skill-options">{options.map((skill, index) => <label key={skill}><input name="skill" type="checkbox" value={skill} defaultChecked={index < 2} /><span>{displaySkill(skill, language)}</span></label>)}</div></fieldset>
     <p className="field-note"><ShieldCheck size={14} />{language === 'fi' ? 'Käytä vain kuvitteellisia nimiä ja tietoja.' : 'Use fictional names and details only.'}</p>
     <div className="modal-actions"><button type="button" className="outline-button" onClick={onCancel}>{t('cancel')}</button><button type="submit" className="primary-button"><Plus size={16} />{t('saveWorker')}</button></div>
   </form>
@@ -1624,13 +1704,15 @@ function SiteForm({ language, t, onSubmit, onCancel }: {
   language: Language; t: (key: keyof typeof translations.en) => string
   onSubmit: (event: FormEvent<HTMLFormElement>) => void; onCancel: () => void
 }) {
-  const skills = ['Office care', 'Home care', 'Floor care', 'Window care', 'Eco products', 'Key holder']
   return <form className="modal-form site-form" onSubmit={onSubmit}>
     <div className="form-grid site-primary-fields">
       <label>{t('siteName')}<input name="name" required maxLength={100} data-autofocus placeholder={language === 'fi' ? 'Esim. Satamatalo' : 'e.g. Harbour House'} /></label>
       <label>{t('address')}<input name="address" required maxLength={180} placeholder={language === 'fi' ? 'Kuvitteellinen osoite' : 'Fictional address'} /></label>
     </div>
-    <fieldset className="skills-field"><legend>{t('requiredSkills')}</legend><div className="skill-options">{skills.map((skill, index) => <label key={skill}><input name="requiredSkill" type="checkbox" value={skill} defaultChecked={index === 0} /><span>{displaySkill(skill, language)}</span></label>)}</div></fieldset>
+    <div className="form-grid site-primary-fields">
+      <label>{language === 'fi' ? 'Alue' : 'Area'}<input name="area" maxLength={60} defaultValue="Keskusta" /></label>
+      <label>{language === 'fi' ? 'Koordinaatit' : 'Coordinates'}<div className="coordinate-pair"><input name="latitude" inputMode="decimal" type="number" step="0.0001" defaultValue="60.1699" aria-label="Latitude" /><input name="longitude" inputMode="decimal" type="number" step="0.0001" defaultValue="24.9384" aria-label="Longitude" /></div></label>
+    </div>
     <label>{t('siteChecklist')}<textarea name="checklist" rows={4} maxLength={1200} placeholder={language === 'fi' ? 'Aula ja lasipinnat\nNeuvotteluhuoneet' : 'Reception & glass\nMeeting rooms'} /></label>
     <label>{t('siteNotes')}<textarea name="visitNotes" rows={2} maxLength={500} placeholder={language === 'fi' ? 'Esim. käytä henkilökunnan sisäänkäyntiä' : 'e.g. Use the staff entrance'} /></label>
     <p className="field-note"><ShieldCheck size={14} />{language === 'fi' ? 'Lisää vain kuvitteellisia kohteita.' : 'Add fictional sites only.'}</p>
@@ -1651,7 +1733,7 @@ function AvailabilityForm({ workers, language, t, onSubmit, onCancel }: {
 }
 
 function AboutContent({ language, t, onNerds }: { language: Language; t: (key: keyof typeof translations.en) => string; onNerds: () => void }) {
-  return <div className="about-content"><div className="about-emblem"><span className="brand-mark"><span>S</span><i /></span></div><p>{t('aboutText')}</p><div className="about-principles"><span><Leaf size={15} />{t('fictional')}</span><span><ShieldCheck size={15} />{t('noEmail')}</span></div><p className="about-credit">{t('portfolioProject')}</p><button className="nerd-button" onClick={onNerds}><Command size={16} /><span>{t('nerds')}<small>{language === 'fi' ? 'Miten kokonaisuus toimii' : 'How the pieces fit together'}</small></span><ArrowRight size={16} /></button></div>
+  return <div className="about-content"><div className="about-emblem"><img className="about-logo" src="/shifty-mark.svg" alt="Shifty" /></div><p>{t('aboutText')}</p><div className="about-principles"><span><Leaf size={15} />{t('fictional')}</span><span><ShieldCheck size={15} />{t('noEmail')}</span></div><p className="about-credit">{t('portfolioProject')}</p><button className="nerd-button" onClick={onNerds}><Command size={16} /><span>{t('nerds')}<small>{language === 'fi' ? 'Miten kokonaisuus toimii' : 'How the pieces fit together'}</small></span><ArrowRight size={16} /></button></div>
 }
 
 function NerdContent({ language }: { language: Language }) {
@@ -1659,7 +1741,7 @@ function NerdContent({ language }: { language: Language }) {
     ['Käyttöliittymä', 'React 18 · TypeScript · Vite · Tailwind CSS · Lucide'],
     ['API ja toimialalogiikka', 'ASP.NET Core 10 minimal API · C# · REST · JWT'],
     ['Tietokanta', 'PostgreSQL / EF Core · EF InMemory kehitystilassa'],
-    ['Vuorosäännöt', 'Palvelin tarkistaa osaamiset, saatavuuden ja päällekkäisyydet ennen tallennusta.'],
+    ['Vuorosäännöt', 'Palvelin tarkistaa reitit, lounaat, saatavuuden ja päällekkäisyydet ennen tallennusta.'],
     ['AI-avustin', 'Palvelinpuolinen OpenAI-yhteensopiva LLM-kutsu · avain ympäristömuuttujassa · ehdotukset vaativat hyväksynnän.'],
     ['PWA ja offline', 'Vite PWA · Workbox shell-cache · paikalliset, näkyvästi synkronoimattomat vuoroluonnokset. API-vastauksia ei tallenneta välimuistiin.'],
     ['Julkaisu', 'Render frontend ja API · Neon Postgres.'],
@@ -1669,7 +1751,7 @@ function NerdContent({ language }: { language: Language }) {
     ['Frontend', 'React 18 · TypeScript · Vite · Tailwind CSS · Lucide'],
     ['API & domain logic', 'ASP.NET Core 10 minimal API · C# · REST · JWT'],
     ['Persistence', 'PostgreSQL / EF Core · EF InMemory in development'],
-    ['Scheduling rules', 'The API validates skills, availability and overlapping shifts before saving.'],
+    ['Scheduling rules', 'The API validates availability, route windows and overlapping shifts before saving.'],
     ['AI helper', 'Server-side OpenAI-compatible LLM call · key in an environment secret · suggestions require approval.'],
     ['PWA & offline', 'Vite PWA · Workbox app-shell cache · local, visibly unsynced shift drafts. API responses are never cached.'],
     ['Hosting', 'Render frontend and API · Neon Postgres.'],
@@ -1689,7 +1771,7 @@ function InviteContent({ code, t }: { code: string; t: (key: keyof typeof transl
 function Footer({ t, language }: { t: (key: keyof typeof translations.en) => string; language: Language }) {
   return <footer className="site-footer">
     <div className="footer-main">
-      <div className="footer-brand"><a className="brand" href="#top"><span className="brand-mark"><span>S</span><i /></span><span>shifty<span className="brand-period">.</span></span></a><p>{t('footerText')}</p><div className="footer-socials">{linkSet.map(link => <a key={link.label} href={link.href} target="_blank" rel="noreferrer">{link.label}<ArrowUpRight size={13} /></a>)}</div></div>
+      <div className="footer-brand"><a className="brand" href="#top"><img className="brand-logo" src="/shifty-mark.svg" alt="" /><span>shifty</span></a><p>{t('footerText')}</p><div className="footer-socials">{linkSet.map(link => <a key={link.label} href={link.href} target="_blank" rel="noreferrer">{link.label}<ArrowUpRight size={13} /></a>)}</div></div>
       <div className="footer-col"><span className="footer-label">{language === 'fi' ? 'LÖYDÄ LISÄÄ' : 'MORE FROM JUHO'}</span>{projectLinks.map(link => <a key={link.label} href={link.href} target="_blank" rel="noreferrer">{link.label}<ArrowUpRight size={13} /></a>)}</div>
       <div className="footer-col footer-contact"><span className="footer-label">{language === 'fi' ? 'JATKETAAN JUTTUA' : 'LET’S KEEP IN TOUCH'}</span><p>{language === 'fi' ? 'Ajatus tai kysymys? Portfolio on paras paikka aloittaa.' : 'An idea or a question? The portfolio is a good place to start.'}</p><a className="contact-button" href="https://hiltunenjuho.github.io/#contact">{t('contact')}<ArrowUpRight size={14} /></a></div>
       <a className="back-top" href="#top" onClick={event => { event.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><ArrowUp size={15} />{t('backTop')}</a>

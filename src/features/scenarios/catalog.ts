@@ -12,7 +12,6 @@ export type ScenarioDefinition = {
   story: Record<Language, string>
   objective: Record<Language, string>
   siteName: string
-  requiredSkill: string
   workerName?: string
   window: Record<Language, string>
   preview: Record<Language, string>
@@ -42,9 +41,8 @@ export const scenarioCatalog: ScenarioDefinition[] = [
       fi: 'Aino ilmoittaa aamulla, ettei pääse Atelier Northin vuoroon. Asiakkaalle lupasimme, että käynti tapahtuu silti.',
       en: 'Aino reports in the morning that she cannot cover Atelier North. The client still expects the visit to happen.',
     },
-    objective: { fi: 'Etsi samalle vuorolle osaava ja vapaa sijainen.', en: 'Assign a qualified, available replacement to the same shift.' },
+    objective: { fi: 'Etsi samalle vuorolle vapaa ja kuormaltaan sopiva sijainen.', en: 'Assign an available, fairly loaded replacement to the same shift.' },
     siteName: 'Atelier North',
-    requiredSkill: 'Office care',
     workerName: 'Aino Laine',
     window: { fi: 'Sama päivä ja aika kuin alkuperäisessä vuorossa', en: 'Same day and time as the original shift' },
     preview: { fi: 'Ainon omista vuoroista tämä käynti poistuu.', en: 'The visit disappears from Aino’s own shifts.' },
@@ -57,9 +55,8 @@ export const scenarioCatalog: ScenarioDefinition[] = [
       fi: 'Mosaic Studio kutsuu tärkeän asiakkaan. He tarvitsevat ylimääräisen käynnin ennen seuraavaa työpäivää.',
       en: 'Mosaic Studio is hosting an important client and needs an extra visit before the next working day.',
     },
-    objective: { fi: 'Luo uusi toimistosiivouksen vuoro seuraavalle aikavälille.', en: 'Create a new office-cleaning shift within the requested window.' },
+    objective: { fi: 'Luo uusi siivousvuoro seuraavalle aikavälille.', en: 'Create a new cleaning shift within the requested window.' },
     siteName: 'Mosaic Studio',
-    requiredSkill: 'Office care',
     window: { fi: 'Huomiseen mennessä klo 08–16, enintään yksi ylimääräinen käynti', en: 'By tomorrow, 08:00–16:00, one extra visit' },
     preview: { fi: 'Uusi vuoro näkyy valitun työntekijän Ainonäkymässä.', en: 'The new shift appears in the selected worker’s view.' },
   },
@@ -73,7 +70,6 @@ export const scenarioCatalog: ScenarioDefinition[] = [
     },
     objective: { fi: 'Siirrä olemassa oleva vuoro sallittuun iltaikkunaan.', en: 'Move the existing shift into the permitted evening window.' },
     siteName: 'Linden House',
-    requiredSkill: 'Home care',
     workerName: 'Mila Virtanen',
     window: { fi: 'Sama päivä klo 18–20, mieluiten sama työntekijä', en: 'Same day, 18:00–20:00, preferably the same worker' },
     preview: { fi: 'Aino näkee muutoksen, jos kyseinen vuoro kuuluu hänelle.', en: 'Aino sees the updated time if the shift belongs to her.' },
@@ -127,7 +123,7 @@ export function evaluateScenario(state: ScenarioState, shifts: Shift[], workers:
 
   const hasShift = Boolean(affected)
   const worker = affected ? workerFor(affected) : undefined
-  const hasSkill = Boolean(worker?.skills.includes(definition.requiredSkill))
+  const hasAssignment = Boolean(worker && affected)
   const available = Boolean(affected && !unavailable(affected, availability) &&
     !shifts.some(other => other.id !== affected?.id && other.workerId === affected?.workerId &&
       !['cancelled', 'completed'].includes(other.status) && overlaps(other, affected!)))
@@ -160,9 +156,9 @@ export function evaluateScenario(state: ScenarioState, shifts: Shift[], workers:
       state: hasShift ? 'met' : 'waiting',
     },
     {
-      id: 'skill',
-      label: { fi: `${definition.requiredSkill} -osaaminen täyttyy`, en: `${definition.requiredSkill} skill is covered` },
-      state: !affected ? 'waiting' : hasSkill ? 'met' : 'conflict',
+      id: 'assignment',
+      label: { fi: 'Tiimiläinen ja kohde löytyvät', en: 'Worker and site are valid' },
+      state: !affected ? 'waiting' : hasAssignment ? 'met' : 'conflict',
     },
     {
       id: 'availability',

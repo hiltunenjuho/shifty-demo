@@ -82,7 +82,7 @@ builder.Services.AddHostedService<GuestCleanupService>();
 builder.Services.AddHttpClient("llm", client => client.Timeout = TimeSpan.FromSeconds(35));
 builder.Services.AddCors(options =>
 {
-    var origins = (builder.Configuration["ALLOWED_ORIGINS"] ?? "http://localhost:5173")
+    var origins = (builder.Configuration["ALLOWED_ORIGINS"] ?? "http://localhost:5173,http://127.0.0.1:5173")
         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     options.AddDefaultPolicy(policy => policy
         .WithOrigins(origins)
@@ -122,6 +122,16 @@ app.MapAssistantEndpoints();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ShiftyDbContext>();
+    if (db.Database.IsNpgsql())
+    {
+        await db.Database.EnsureCreatedAsync();
+        await db.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE "Sites" ADD COLUMN IF NOT EXISTS "Area" text NOT NULL DEFAULT 'Keskusta';
+            ALTER TABLE "Sites" ADD COLUMN IF NOT EXISTS "Latitude" double precision NOT NULL DEFAULT 60.1699;
+            ALTER TABLE "Sites" ADD COLUMN IF NOT EXISTS "Longitude" double precision NOT NULL DEFAULT 24.9384;
+            ALTER TABLE "Shifts" ADD COLUMN IF NOT EXISTS "Kind" text NOT NULL DEFAULT 'work';
+            """);
+    }
     await SeedData.InitializeAsync(db, app.Environment, CancellationToken.None);
 }
 

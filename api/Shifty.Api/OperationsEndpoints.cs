@@ -19,12 +19,12 @@ public static class OperationsEndpoints
             var shifts = await db.Shifts.Where(item => item.WorkspaceId == workspaceId).ToListAsync(ct);
             return Results.Ok(new
             {
-                upcomingShifts = shifts.Count(item => item.StartsAt >= now && item.Status is not ("cancelled" or "completed")),
+                upcomingShifts = shifts.Count(item => item.Kind == "work" && item.StartsAt >= now && item.Status is not ("cancelled" or "completed")),
                 needsCover = shifts.Count(item => item.Status == "needs-cover"),
                 completedThisWeek = shifts.Count(item => item.Status == "completed" && item.StartsAt >= startOfWeek && item.StartsAt < endOfWeek),
                 teamCount = await db.Workers.CountAsync(item => item.WorkspaceId == workspaceId, ct),
                 siteCount = await db.Sites.CountAsync(item => item.WorkspaceId == workspaceId, ct),
-                hoursThisWeek = Math.Round(shifts.Where(item => item.StartsAt >= startOfWeek && item.StartsAt < endOfWeek && item.Status != "cancelled")
+                hoursThisWeek = Math.Round(shifts.Where(item => item.Kind == "work" && item.StartsAt >= startOfWeek && item.StartsAt < endOfWeek && item.Status != "cancelled")
                     .Sum(item => (item.EndsAt - item.StartsAt).TotalHours), 1),
             });
         }).RequireAuthorization("ManagerOnly");
@@ -42,9 +42,8 @@ public static class OperationsEndpoints
             {
                 id = worker.Id,
                 name = worker.Name,
-                skills = ApiHelpers.DeserializeStrings(worker.SkillsJson),
                 nextShift = shifts.Where(item => item.WorkerId == worker.Id).OrderBy(item => item.StartsAt).Select(item => item.StartsAt).FirstOrDefault(),
-                upcomingCount = shifts.Count(item => item.WorkerId == worker.Id && item.Status != "cancelled"),
+                upcomingCount = shifts.Count(item => item.WorkerId == worker.Id && item.Kind == "work" && item.Status != "cancelled"),
             }));
         });
 
@@ -57,13 +56,12 @@ public static class OperationsEndpoints
             var worker = new Worker
             {
                 Id = Guid.NewGuid(), WorkspaceId = workspaceId, Name = request.Name.Trim(),
-                SkillsJson = JsonSerializer.Serialize((request.Skills ?? []).Where(skill => !string.IsNullOrWhiteSpace(skill)).Distinct().Take(12)),
             };
             db.Workers.Add(worker);
             await db.SaveChangesAsync(ct);
             await ApiHelpers.LogActivityAsync(db, workspaceId, ApiHelpers.Username(principal), "worker.created",
                 $"Added team member {worker.Name}.", ct);
-            return Results.Created($"/api/workers/{worker.Id}", new { id = worker.Id, name = worker.Name, skills = ApiHelpers.DeserializeStrings(worker.SkillsJson) });
+            return Results.Created($"/api/workers/{worker.Id}", new { id = worker.Id, name = worker.Name });
         }).RequireAuthorization("ManagerOnly");
 
         api.MapGet("/sites", async (ClaimsPrincipal principal, ShiftyDbContext db, CancellationToken ct) =>
@@ -80,7 +78,7 @@ public static class OperationsEndpoints
             {
                 id = site.Id, name = site.Name, address = site.Address, visitNotes = site.VisitNotes,
                 checklist = ApiHelpers.DeserializeStrings(site.ChecklistJson),
-                requiredSkills = ApiHelpers.DeserializeStrings(site.RequiredSkillsJson),
+                area = site.Area, latitude = site.Latitude, longitude = site.Longitude,
             }));
         });
 
@@ -95,7 +93,9 @@ public static class OperationsEndpoints
                 Id = Guid.NewGuid(), WorkspaceId = workspaceId, Name = request.Name.Trim(), Address = request.Address.Trim(),
                 VisitNotes = request.VisitNotes.Trim(),
                 ChecklistJson = JsonSerializer.Serialize((request.Checklist ?? []).Where(value => !string.IsNullOrWhiteSpace(value)).Take(20)),
-                RequiredSkillsJson = JsonSerializer.Serialize((request.RequiredSkills ?? []).Where(value => !string.IsNullOrWhiteSpace(value)).Distinct().Take(12)),
+                Area = string.IsNullOrWhiteSpace(request.Area) ? "Keskusta" : request.Area.Trim(),
+                Latitude = request.Latitude ?? 60.1699,
+                Longitude = request.Longitude ?? 24.9384,
             };
             db.Sites.Add(site);
             await db.SaveChangesAsync(ct);
@@ -501,17 +501,17 @@ public static class OperationsEndpoints
             var workers = await db.Workers.Where(item => item.WorkspaceId == workspaceId).ToListAsync(ct);
             return Results.Ok(new
             {
-                totalShifts = shifts.Count,
+                totalShifts = shifts.Count(item => item.Kind == "work"),
                 completed = shifts.Count(item => item.Status == "completed"),
                 needsCover = shifts.Count(item => item.Status == "needs-cover"),
-                plannedHours = Math.Round(shifts.Sum(item => (item.EndsAt - item.StartsAt).TotalHours), 1),
+                plannedHours = Math.Round(shifts.Where(item => item.Kind == "work").Sum(item => (item.EndsAt - item.StartsAt).TotalHours), 1),
                 completedHours = Math.Round(shifts.Where(item => item.Status == "completed")
                     .Sum(item => ((item.ClockedOutAt ?? item.EndsAt) - (item.ClockedInAt ?? item.StartsAt)).TotalHours), 1),
                 byWorker = workers.Select(worker => new
                 {
                     worker = worker.Name,
-                    shifts = shifts.Count(item => item.WorkerId == worker.Id),
-                    hours = Math.Round(shifts.Where(item => item.WorkerId == worker.Id)
+                    shifts = shifts.Count(item => item.WorkerId == worker.Id && item.Kind == "work"),
+                    hours = Math.Round(shifts.Where(item => item.WorkerId == worker.Id && item.Kind == "work")
                         .Sum(item => (item.EndsAt - item.StartsAt).TotalHours), 1),
                 }),
             });
@@ -558,7 +558,15 @@ public static class OperationsEndpoints
             .OrderBy(item => item.StartsAt).ToListAsync(ct);
         var workers = await db.Workers.Where(item => item.WorkspaceId == workspaceId).ToDictionaryAsync(item => item.Id, ct);
         var sites = await db.Sites.Where(item => item.WorkspaceId == workspaceId).ToDictionaryAsync(item => item.Id, ct);
-        return shifts.Select(shift => ShiftView(shift, workers, sites)).ToArray();
+        return shifts.Select(shift =>
+        {
+            var previous = shifts.LastOrDefault(candidate =>
+                candidate.Kind == "work" && shift.Kind == "work" &&
+                candidate.WorkerId == shift.WorkerId &&
+                candidate.StartsAt < shift.StartsAt &&
+                candidate.StartsAt.Date == shift.StartsAt.Date);
+            return ShiftView(shift, workers, sites, previous);
+        }).ToArray();
     }
 
     public static async Task<object> BuildShiftAsync(ShiftyDbContext db, CleaningShift shift, CancellationToken ct)
@@ -571,7 +579,9 @@ public static class OperationsEndpoints
             siteId = shift.SiteId, siteName = site?.Name ?? "Unknown site", siteAddress = site?.Address ?? "",
             startsAt = shift.StartsAt, endsAt = shift.EndsAt, status = shift.Status, note = shift.Note,
             checklist = ParseChecklist(shift.ChecklistJson), recurrenceGroup = shift.RecurrenceGroup,
-            clockedInAt = shift.ClockedInAt, clockedOutAt = shift.ClockedOutAt,
+            clockedInAt = shift.ClockedInAt, clockedOutAt = shift.ClockedOutAt, kind = shift.Kind,
+            siteArea = site?.Area ?? "Keskusta", latitude = site?.Latitude ?? 60.1699,
+            longitude = site?.Longitude ?? 24.9384, travelMinutesFromPrevious = 0, travelKmFromPrevious = 0,
         };
     }
 
@@ -587,17 +597,24 @@ public static class OperationsEndpoints
         }
     }
 
-    private static object ShiftView(CleaningShift shift, Dictionary<Guid, Worker> workers, Dictionary<Guid, Site> sites)
+    private static object ShiftView(
+        CleaningShift shift, Dictionary<Guid, Worker> workers, Dictionary<Guid, Site> sites,
+        CleaningShift? previous)
     {
         workers.TryGetValue(shift.WorkerId ?? Guid.Empty, out var worker);
         sites.TryGetValue(shift.SiteId, out var site);
+        sites.TryGetValue(previous?.SiteId ?? Guid.Empty, out var previousSite);
+        var travel = site is not null && previousSite is not null ? SeedData.GetTravel(previousSite, site) : (0d, 0);
         return new
         {
             id = shift.Id, workerId = shift.WorkerId, workerName = worker?.Name ?? "Unassigned",
             siteId = shift.SiteId, siteName = site?.Name ?? "Unknown site", siteAddress = site?.Address ?? "",
             startsAt = shift.StartsAt, endsAt = shift.EndsAt, status = shift.Status, note = shift.Note,
             checklist = ParseChecklist(shift.ChecklistJson), recurrenceGroup = shift.RecurrenceGroup,
-            clockedInAt = shift.ClockedInAt, clockedOutAt = shift.ClockedOutAt,
+            clockedInAt = shift.ClockedInAt, clockedOutAt = shift.ClockedOutAt, kind = shift.Kind,
+            siteArea = site?.Area ?? "Keskusta", latitude = site?.Latitude ?? 60.1699,
+            longitude = site?.Longitude ?? 24.9384,
+            travelMinutesFromPrevious = travel.Item2, travelKmFromPrevious = travel.Item1,
         };
     }
 
@@ -605,7 +622,7 @@ public static class OperationsEndpoints
     {
         Id = request.ClientRequestId ?? Guid.NewGuid(), WorkspaceId = workspaceId, WorkerId = request.WorkerId, SiteId = request.SiteId,
         StartsAt = request.StartsAt.ToUniversalTime(), EndsAt = request.EndsAt.ToUniversalTime(), Status = request.WorkerId is null ? "unassigned" : "planned",
-        Note = request.Note?.Trim(), RecurrenceGroup = recurrenceGroup,
+        Note = request.Note?.Trim(), RecurrenceGroup = recurrenceGroup, Kind = "work",
         ChecklistJson = JsonSerializer.Serialize(ApiHelpers.DeserializeStrings(site.ChecklistJson)
             .Select((title, index) => new SeedData.ChecklistItem($"{site.Id:N}-{index}", title, false))),
     };
@@ -631,12 +648,6 @@ public static class OperationsEndpoints
         var worker = await db.Workers.FirstOrDefaultAsync(item => item.Id == workerId && item.WorkspaceId == workspaceId, ct);
         if (worker is null)
             return "Choose a team member in this workspace.";
-        var requiredSkills = ApiHelpers.DeserializeStrings(site.RequiredSkillsJson);
-        var workerSkills = ApiHelpers.DeserializeStrings(worker.SkillsJson);
-        var missingSkill = requiredSkills.FirstOrDefault(skill => !workerSkills.Contains(skill, StringComparer.OrdinalIgnoreCase));
-        if (missingSkill is not null)
-            return $"{worker.Name} does not have the {missingSkill} skill required for this site.";
-
         var conflict = await db.Shifts.AnyAsync(item =>
             item.WorkspaceId == workspaceId && item.WorkerId == workerId &&
             item.Id != excludeShiftId && item.Status != "cancelled" && item.Status != "needs-cover" &&
@@ -660,7 +671,7 @@ public static class OperationsEndpoints
         {
             var validation = await ValidateShiftAsync(db, workspaceId, site.Id, worker.Id, shift.StartsAt, shift.EndsAt, shift.Id, ct);
             if (validation is null)
-                candidates.Add(new { id = worker.Id, name = worker.Name, skills = ApiHelpers.DeserializeStrings(worker.SkillsJson) });
+                candidates.Add(new { id = worker.Id, name = worker.Name });
         }
         return candidates.ToArray();
     }

@@ -12,7 +12,6 @@ export interface AuthResponse {
 export interface Worker {
   id: string
   name: string
-  skills: string[]
   nextShift: string | null
   upcomingCount: number
 }
@@ -23,7 +22,9 @@ export interface Site {
   address: string
   visitNotes: string
   checklist: string[]
-  requiredSkills: string[]
+  area: string
+  latitude: number
+  longitude: number
 }
 
 export interface ChecklistItem {
@@ -47,6 +48,10 @@ export interface Shift {
   recurrenceGroup: string | null
   clockedInAt: string | null
   clockedOutAt: string | null
+  kind: 'work' | 'lunch'
+  siteArea: string
+  travelMinutesFromPrevious: number
+  travelKmFromPrevious: number
   pending?: boolean
   draftId?: string
 }
@@ -100,4 +105,9 @@ export interface Suggestion {
   startsAt: string
   endsAt: string
   reason: string
+  planMode?: string
+  shiftId?: string | null
+  travelKmImprovement: number
+  travelMinutesImprovement: number
+  lunchMinutes: number
 }

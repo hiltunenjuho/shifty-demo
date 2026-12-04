@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Filter, MapPin, Users } from 'lucide-react'
 import type { AvailabilityEntry, Shift, Site, Worker } from '../../types'
-import { displaySkill, formatDay, formatTime, type Language } from '../../i18n'
+import { formatDay, formatTime, formatTimeRange, type Language } from '../../i18n'
 import { startOfWeek, workerWeekLoad } from './planningData'
 
 type Props = {
@@ -48,7 +48,7 @@ export function PlanningCalendars({ language, shifts, sites, workers, availabili
     ? sites.filter(site => siteId === 'all' || site.id === siteId).map(site => ({
       id: site.id,
       name: site.name,
-      detail: site.requiredSkills.map(skill => displaySkill(skill, language)).join(' · '),
+      detail: site.area,
     }))
     : workers.filter(worker => workerId === 'all' || worker.id === workerId).map(worker => {
       const load = workerWeekLoad(worker.id, shifts, cursor)
@@ -106,7 +106,7 @@ export function PlanningCalendars({ language, shifts, sites, workers, availabili
         <span className="month-date">{day.getDate()}</span>
         <div className="month-shifts">{visibleShifts.filter(shift => sameDay(new Date(shift.startsAt), day)).slice(0, 5).map(shift =>
           <button className={`month-shift ${shiftClass(shift)}`} key={shift.id} onClick={() => onShift(shift)}>
-            <b>{formatTime(shift.startsAt)}</b><span>{shift.siteName}</span><small>{shift.workerName}</small>
+            <b>{formatTime(shift.startsAt, language)}</b><span>{shift.siteName}</span><small>{shift.kind === 'lunch' ? (language === 'fi' ? 'Lounastauko' : 'Lunch break') : shift.workerName}</small>
           </button>,
         )}</div>
       </div>)}
@@ -151,8 +151,9 @@ function CalendarRow({ row, group, days, shifts, language, onShift }: {
         (group === 'site' ? shift.siteId === row.id : shift.workerId === row.id))
       return <div className="calendar-cell" key={`${row.id}-${day.toISOString()}`}>
         {dayShifts.map(shift => <button className={`calendar-shift ${shiftClass(shift)}`} key={shift.id} onClick={() => onShift(shift)}>
-          <b>{formatTime(shift.startsAt)}–{formatTime(shift.endsAt)}</b>
+          <b>{formatTimeRange(shift.startsAt, shift.endsAt, language)}</b>
           <span>{group === 'site' ? shift.workerName : shift.siteName}</span>
+          {shift.travelMinutesFromPrevious > 0 && shift.kind === 'work' && <small>{shift.travelMinutesFromPrevious} min · {shift.travelKmFromPrevious} km</small>}
           {shift.note?.toLowerCase().includes('cover') && <small>{language === 'fi' ? 'Paikattu poissaolo' : 'Covered absence'}</small>}
         </button>)}
         {!dayShifts.length && group === 'worker' && <span className="open-capacity">{language === 'fi' ? 'Vapaa' : 'Open'}</span>}
@@ -162,6 +163,8 @@ function CalendarRow({ row, group, days, shifts, language, onShift }: {
 }
 
 function shiftClass(shift: Shift) {
+  if (shift.kind === 'lunch') return 'status-lunch'
+  if (shift.status === 'proposed') return 'status-proposed'
   if (shift.status === 'needs-cover' || shift.status === 'conflict') return 'status-conflict'
   if (shift.note?.toLowerCase().includes('cover')) return 'status-covered'
   return `status-${shift.status}`

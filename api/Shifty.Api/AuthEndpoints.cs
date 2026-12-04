@@ -62,7 +62,6 @@ public static class AuthEndpoints
                         Id = Guid.NewGuid(),
                         WorkspaceId = workspace.Id,
                         Name = $"Team member {username}",
-                        SkillsJson = "[]",
                     };
                     db.Workers.Add(worker);
                 }

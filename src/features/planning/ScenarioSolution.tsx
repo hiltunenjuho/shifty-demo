@@ -5,7 +5,7 @@ import { getScenario, type ScenarioState, evaluateScenario } from '../scenarios/
 import type { AvailabilityEntry } from '../../types'
 import { WorkerDecisionData } from './WorkerDecisionData'
 
-type CoverState = { shiftId: string; candidates: Array<{ id: string; name: string; skills: string[] }> }
+type CoverState = { shiftId: string; candidates: Array<{ id: string; name: string }> }
 
 type Props = {
   language: Language
@@ -48,14 +48,13 @@ export function ScenarioSolution({
       </div> : <>
         <div className="solution-brief">
           <div><span>{language === 'fi' ? 'Kohde' : 'Site'}</span><b>{definition.siteName}</b></div>
-          <div><span>{language === 'fi' ? 'Osaaminen' : 'Skill'}</span><b>{definition.requiredSkill}</b></div>
           <div><span>{language === 'fi' ? 'Aikaikkuna' : 'Time window'}</span><b>{definition.window[language]}</b></div>
         </div>
 
         {state.id !== 'mosaic-extra' && target && <ShiftSummary shift={target} language={language} />}
 
         {state.id === 'aino-absence' && target && <div className="solution-action">
-          <div className="solution-action-copy"><Users size={17} /><span><b>{language === 'fi' ? 'Etsi sijainen' : 'Find cover'}</b>{language === 'fi' ? 'Shifty tarkistaa osaamisen, saatavuuden ja päällekkäisyydet.' : 'Shifty checks skills, availability and overlaps.'}</span></div>
+          <div className="solution-action-copy"><Users size={17} /><span><b>{language === 'fi' ? 'Etsi sijainen' : 'Find cover'}</b>{language === 'fi' ? 'Shifty tarkistaa saatavuuden, työkuorman ja päällekkäisyydet.' : 'Shifty checks availability, workload and overlaps.'}</span></div>
           <button className="primary-button" onClick={() => onAbsence(target)}>{language === 'fi' ? 'Avaa sijaisvalinta' : 'Open cover selection'}<ArrowRight size={15} /></button>
         </div>}
 
@@ -84,7 +83,6 @@ export function ScenarioSolution({
           availability={availability}
           startsAt={new Date(target.startsAt)}
           endsAt={new Date(target.endsAt)}
-          requiredSkills={[definition.requiredSkill]}
           ignoredShiftId={target.id}
           onSelect={onCover}
         />}
@@ -103,6 +101,6 @@ export function ScenarioSolution({
 function ShiftSummary({ shift, language }: { shift: Shift; language: Language }) {
   return <article className="target-shift">
     <div className="target-shift-date"><b>{formatDay(shift.startsAt, language, { day: '2-digit' })}</b><span>{formatDay(shift.startsAt, language, { month: 'short' })}</span></div>
-    <div><h3>{shift.siteName}</h3><p>{shift.workerName} · {formatTime(shift.startsAt)}–{formatTime(shift.endsAt)}</p><small>{shift.siteAddress}</small></div>
+    <div><h3>{shift.siteName}</h3><p>{shift.workerName} · {formatTime(shift.startsAt, language)} – {formatTime(shift.endsAt, language)}</p><small>{shift.siteAddress}</small></div>
   </article>
 }

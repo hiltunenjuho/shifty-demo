@@ -1,7 +1,7 @@
-import { CheckCircle2, Clock3, ShieldAlert, ShieldCheck, Users } from 'lucide-react'
+import { CheckCircle2, Clock3, ShieldAlert, Users } from 'lucide-react'
 import type { AvailabilityEntry, Shift, Worker } from '../../types'
-import { displaySkill, type Language } from '../../i18n'
-import { workerFitsSkill, workerHasOverlap, workerIsAvailable, workerWeekLoad } from './planningData'
+import type { Language } from '../../i18n'
+import { workerHasOverlap, workerIsAvailable, workerWeekLoad } from './planningData'
 
 type Props = {
   language: Language
@@ -10,7 +10,6 @@ type Props = {
   availability: AvailabilityEntry[]
   startsAt: Date
   endsAt: Date
-  requiredSkills: string[]
   ignoredShiftId?: string
   selectedWorkerId?: string
   onSelect?: (workerId: string) => void
@@ -18,7 +17,7 @@ type Props = {
 }
 
 export function WorkerDecisionData({
-  language, workers, shifts, availability, startsAt, endsAt, requiredSkills,
+  language, workers, shifts, availability, startsAt, endsAt,
   ignoredShiftId, selectedWorkerId, onSelect, compact = false,
 }: Props) {
   return <div className={`worker-decision-data ${compact ? 'compact' : ''}`}>
@@ -31,14 +30,11 @@ export function WorkerDecisionData({
     <div className="decision-worker-list">
       {workers.map(worker => {
         const load = workerWeekLoad(worker.id, shifts, startsAt)
-        const hasSkill = workerFitsSkill(worker, requiredSkills)
         const available = workerIsAvailable(worker.id, startsAt, endsAt, availability)
         const overlap = workerHasOverlap(worker.id, startsAt, endsAt, shifts, ignoredShiftId)
-        const valid = hasSkill && available && !overlap
+        const valid = available && !overlap
         const content = <>
           <span className="decision-worker-name">{worker.name}<small>{load.count} {language === 'fi' ? 'vuoroa' : 'shifts'} · {load.hours} h</small></span>
-          <span className="decision-worker-skills">{worker.skills.map(skill => displaySkill(skill, language)).join(' · ')}</span>
-          <span className={`decision-check ${hasSkill ? 'valid' : 'invalid'}`}>{hasSkill ? <ShieldCheck size={13} /> : <ShieldAlert size={13} />}{language === 'fi' ? (hasSkill ? 'Osaaminen ok' : 'Osaaminen puuttuu') : (hasSkill ? 'Skills match' : 'Skills missing')}</span>
           <span className={`decision-check ${available ? 'valid' : 'invalid'}`}>{available ? <CheckCircle2 size={13} /> : <Clock3 size={13} />}{language === 'fi' ? (available ? 'Saatavilla' : 'Ei saatavilla') : (available ? 'Available' : 'Unavailable')}</span>
           <span className={`decision-check ${!overlap ? 'valid' : 'invalid'}`}>{!overlap ? <CheckCircle2 size={13} /> : <ShieldAlert size={13} />}{language === 'fi' ? (overlap ? 'Päällekkäisyys' : 'Ei päällekkäisyyttä') : (overlap ? 'Overlap' : 'No overlap')}</span>
           <b className={`decision-result ${valid ? 'valid' : 'invalid'}`}>{language === 'fi' ? (valid ? 'Sopiva' : 'Ei valittavissa') : (valid ? 'Suitable' : 'Not eligible')}</b>

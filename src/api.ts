@@ -60,8 +60,8 @@ export const api = {
   me: (token: string) => request<{ username: string; role: string; workspaceName: string; workerId: string | null }>('/api/me', token),
   summary: (token: string) => request<Summary>('/api/summary', token),
   workers: (token: string) => request<Worker[]>('/api/workers', token),
-  addWorker: (token: string, name: string, skills: string[]) =>
-    request<{ id: string }>('/api/workers', token, { method: 'POST', body: JSON.stringify({ name, skills }) }),
+  addWorker: (token: string, name: string) =>
+    request<{ id: string }>('/api/workers', token, { method: 'POST', body: JSON.stringify({ name }) }),
   sites: (token: string) => request<Site[]>('/api/sites', token),
   addSite: (token: string, value: Omit<Site, 'id'>) =>
     request<{ id: string }>('/api/sites', token, {
@@ -69,7 +69,9 @@ export const api = {
       body: JSON.stringify({
         ...value,
         checklist: value.checklist,
-        requiredSkills: value.requiredSkills,
+        area: value.area,
+        latitude: value.latitude,
+        longitude: value.longitude,
       }),
     }),
   shifts: (token: string) => request<Shift[]>('/api/shifts', token),
@@ -85,9 +87,9 @@ export const api = {
       body: JSON.stringify({ ...value, weeks, clientRequestId, timeZone }),
     }),
   markAbsence: (token: string, shiftId: string) =>
-    request<{ candidates: Array<{ id: string; name: string; skills: string[] }> }>(`/api/shifts/${shiftId}/absence`, token, { method: 'POST' }),
+    request<{ candidates: Array<{ id: string; name: string }> }>(`/api/shifts/${shiftId}/absence`, token, { method: 'POST' }),
   coverCandidates: (token: string, shiftId: string) =>
-    request<{ candidates: Array<{ id: string; name: string; skills: string[] }> }>(`/api/shifts/${shiftId}/cover-candidates`, token),
+    request<{ candidates: Array<{ id: string; name: string }> }>(`/api/shifts/${shiftId}/cover-candidates`, token),
   reassign: (token: string, shiftId: string, workerId: string) =>
     request<Shift>(`/api/shifts/${shiftId}/cover`, token, { method: 'POST', body: JSON.stringify({ workerId }) }),
   clock: (token: string, shiftId: string, action: 'start' | 'stop') =>

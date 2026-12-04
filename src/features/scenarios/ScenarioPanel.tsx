@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import {
-  ArrowRight, Bot, Check, CheckCircle2, ChevronDown, Clock3, Info,
+  ArrowRight, Bot, CalendarDays, Check, CheckCircle2, ChevronDown, Clock3, Info,
   LoaderCircle, RotateCcw, ShieldAlert, ShieldCheck, Sparkles, Users, X,
 } from 'lucide-react'
 import type { AvailabilityEntry, Shift, Site, Suggestion, Worker } from '../../types'
 import type { Language } from '../../i18n'
 import { formatDay, formatTime } from '../../i18n'
-import { workerFitsSkill, workerHasOverlap, workerIsAvailable, workerWeekLoad } from '../planning/planningData'
+import { workerHasOverlap, workerIsAvailable, workerWeekLoad } from '../planning/planningData'
 import {
   evaluateScenario,
   getScenario,
@@ -29,6 +29,7 @@ type Props = {
   onReset: () => void
   onAskAi: () => void
   onAcceptAi: () => void
+  onPreviewAi: () => void
   aiProposal: ScenarioAiProposal | null
   aiLoading: boolean
   aiError: string
@@ -76,7 +77,7 @@ export function ScenarioCatalogView({ language, onSelect }: Pick<Props, 'languag
 
 export function ScenarioPanel({
   language, shifts, sites, workers, availability, state, onSelect, onSolve,
-  onCalendar, onAino, onReset, onAskAi, onAcceptAi, aiProposal, aiLoading, aiError,
+  onCalendar, onAino, onReset, onAskAi, onAcceptAi, onPreviewAi, aiProposal, aiLoading, aiError,
 }: Props) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   if (!state)
@@ -113,6 +114,7 @@ export function ScenarioPanel({
         workers={workers}
         availability={availability}
         onAccept={onAcceptAi}
+        onPreview={onPreviewAi}
         onRetry={onAskAi}
         loading={aiLoading}
       />
@@ -182,7 +184,7 @@ export function ScenarioPanel({
 }
 
 function AiProposal({
-  language, proposal, shifts, sites, workers, availability, onAccept, onRetry, loading,
+  language, proposal, shifts, sites, workers, availability, onAccept, onPreview, onRetry, loading,
 }: {
   language: Language
   proposal: ScenarioAiProposal
@@ -191,6 +193,7 @@ function AiProposal({
   workers: Worker[]
   availability: AvailabilityEntry[]
   onAccept: () => void
+  onPreview: () => void
   onRetry: () => void
   loading: boolean
 }) {
@@ -203,11 +206,11 @@ function AiProposal({
   const before = workerWeekLoad(proposal.workerId, shifts, startsAt)
   const target = proposal.shiftId ? shifts.find(item => item.id === proposal.shiftId) : undefined
   const addsShift = proposal.action !== 'move-shift' || target?.workerId !== proposal.workerId
-  const hasSkill = Boolean(worker && site && workerFitsSkill(worker, site.requiredSkills))
+  const hasWorker = Boolean(worker && site)
   const available = workerIsAvailable(proposal.workerId, startsAt, endsAt, availability)
   const noOverlap = !workerHasOverlap(proposal.workerId, startsAt, endsAt, shifts, ignoredShiftId)
   const checks = [
-    [hasSkill, language === 'fi' ? 'Osaaminen' : 'Skills'],
+    [hasWorker, language === 'fi' ? 'Tiimiläinen ja kohde' : 'Worker and site'],
     [available, language === 'fi' ? 'Saatavuus' : 'Availability'],
     [noOverlap, language === 'fi' ? 'Ei päällekkäisyyksiä' : 'No overlaps'],
   ] as const
@@ -224,9 +227,11 @@ function AiProposal({
       <span className="ai-chip"><Sparkles size={11} />AI</span>
     </div>
     <h3>{site?.name ?? (language === 'fi' ? 'Kohde' : 'Site')}</h3>
+    {target && (target.siteId !== proposal.siteId || target.workerId !== proposal.workerId) &&
+      <p className="scenario-change-summary"><b>{target.workerName}</b> · {target.siteName} → <b>{worker?.name}</b> · {site?.name}</p>}
     <p className="scenario-ai-assignment">
       <b>{worker?.name ?? (language === 'fi' ? 'Työntekijä' : 'Worker')}</b>
-      <span>{formatDay(proposal.startsAt, language, { weekday: 'short', day: 'numeric', month: 'short' })} · {formatTime(proposal.startsAt)}–{formatTime(proposal.endsAt)}</span>
+      <span>{formatDay(proposal.startsAt, language, { weekday: 'short', day: 'numeric', month: 'short' })} · {formatTime(proposal.startsAt, language)} – {formatTime(proposal.endsAt, language)}</span>
     </p>
     <p className="scenario-ai-reason">{proposal.reason}</p>
     <div className="scenario-ai-checks">
@@ -239,6 +244,7 @@ function AiProposal({
       <strong>{before.count} → {before.count + (addsShift ? 1 : 0)} {language === 'fi' ? 'vuoroa' : 'shifts'}</strong>
       <strong>{before.hours} → {Math.round((before.hours + (addsShift ? duration : 0)) * 10) / 10} h</strong>
     </div>
+    <button className="outline-button ai-preview-button" onClick={onPreview}><CalendarDays size={15} />{language === 'fi' ? 'Esikatsele kalenterissa' : 'Preview in calendar'}</button>
     <button className="primary-button ai-accept-button" onClick={onAccept} disabled={loading || checks.some(([passed]) => !passed)}>
       <Check size={15} />{loading ? (language === 'fi' ? 'Hyväksytään...' : 'Approving...') : (language === 'fi' ? 'Hyväksy ratkaisu' : 'Approve solution')}
     </button>

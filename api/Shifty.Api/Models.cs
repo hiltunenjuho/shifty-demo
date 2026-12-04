@@ -25,7 +25,6 @@ public sealed class Worker
     public Guid Id { get; set; }
     public Guid WorkspaceId { get; set; }
     public required string Name { get; set; }
-    public required string SkillsJson { get; set; }
 }
 
 public sealed class Site
@@ -36,7 +35,9 @@ public sealed class Site
     public required string Address { get; set; }
     public required string VisitNotes { get; set; }
     public required string ChecklistJson { get; set; }
-    public required string RequiredSkillsJson { get; set; }
+    public string Area { get; set; } = "Keskusta";
+    public double Latitude { get; set; } = 60.1699;
+    public double Longitude { get; set; } = 24.9384;
 }
 
 public sealed class CleaningShift
@@ -53,6 +54,7 @@ public sealed class CleaningShift
     public required string ChecklistJson { get; set; }
     public DateTimeOffset? ClockedInAt { get; set; }
     public DateTimeOffset? ClockedOutAt { get; set; }
+    public string Kind { get; set; } = "work";
 }
 
 public sealed class Availability
@@ -118,8 +120,10 @@ public sealed class ShiftyDbContext(DbContextOptions<ShiftyDbContext> options) :
 public sealed record RegisterRequest(string Username, string Password, string? InviteCode, string? WorkspaceName);
 public sealed record LoginRequest(string Username, string Password);
 public sealed record AuthResponse(string Token, string Username, string Role, string WorkspaceName, bool IsDemo, Guid? WorkerId);
-public sealed record WorkerRequest(string Name, string[] Skills);
-public sealed record SiteRequest(string Name, string Address, string VisitNotes, string[] Checklist, string[] RequiredSkills);
+public sealed record WorkerRequest(string Name);
+public sealed record SiteRequest(
+    string Name, string Address, string VisitNotes, string[] Checklist,
+    string? Area = null, double? Latitude = null, double? Longitude = null);
 public sealed record ShiftRequest(Guid SiteId, Guid? WorkerId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string? Note, Guid? ClientRequestId = null);
 public sealed record RecurringShiftRequest(Guid SiteId, Guid? WorkerId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, int Weeks, string? Note, Guid? ClientRequestId = null, string? TimeZone = null);
 public sealed record ReassignRequest(Guid WorkerId);
@@ -129,7 +133,8 @@ public sealed record ChecklistRequest(string ItemId, bool Done);
 public sealed record AssistantRequest(string Message, string? Mode = null);
 public sealed record AssistantSuggestion(
     Guid WorkerId, Guid SiteId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Reason,
-    string? PlanMode = null);
+    string? PlanMode = null, Guid? ShiftId = null, double TravelKmImprovement = 0,
+    int TravelMinutesImprovement = 0, int LunchMinutes = 30);
 public sealed record AssistantApplyRequest(AssistantSuggestion[] Suggestions);
 public sealed record AssistantResponse(
     string Reply, IReadOnlyList<AssistantSuggestion> Suggestions, bool RequiresApproval,
