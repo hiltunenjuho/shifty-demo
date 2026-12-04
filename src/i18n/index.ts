@@ -77,7 +77,7 @@ export const words = {
     askAi: 'Pyydä Shiftyä ehdottamaan tasapainoista vuorojakoa…', send: 'Lähetä', applying: 'Hyväksy ehdotus',
     aiIntro: 'Kokeile: ”Ehdota sijaista huomisaamulle” tai ”Suunnittele ensi viikolle tasainen jako.”',
     noAi: 'AI-suunnittelijaa ei ole vielä yhdistetty. Pyydä demon ylläpitäjää lisäämään palvelimen LLM-avain.',
-    info: 'Tietoa Shifystä', nerds: 'Info for nerds', aboutText: 'Shifty kokoaa siivoustiimin päivittäisen työn yhteen selkeään ja käytännölliseen työtilaan. Suunnittele vuorot, pidä kohteiden rutiinit mukana ja löydä sijainen yllättävään tilanteeseen.',
+    info: 'Tietoa Shiftystä', nerds: 'Info for nerds', aboutText: 'Shifty kokoaa siivoustiimin päivittäisen työn yhteen selkeään ja käytännölliseen työtilaan. Suunnittele vuorot, pidä kohteiden rutiinit mukana ja löydä sijainen yllättävään tilanteeseen.',
     portfolioProject: 'Yksittäisen full-stack-kehittäjän portfolioprojekti.',
     install: 'Asenna Shifty', installHint: 'Pidä työvuorot yhden napautuksen päässä.', installNow: 'Asenna sovellus',
     installManual: 'Avaa selaimen valikko · Lisää aloitusnäyttöön',
