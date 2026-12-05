@@ -1,41 +1,41 @@
-# Shifty — arkkitehtuurikartta
+# Shifty — Architecture Map
 
-> **Pikaversio:** Selain → API → työtilaan rajattu tietokanta. Juhon Siivousyrityksen demo tarjoaa esihenkilölle Dashboard-, kalenteri-, tiimi-, Insights- ja AI-näkymät sekä erillisen työntekijäroolin. AI käyttää Groqia, mutta sama reittimoottori toimii deterministisenä ilman palvelinavainta tai palveluntarjoajavirheen jälkeen.
+> **Short version:** Browser → API → workspace-scoped database. The Juhon Siivousyritys demo provides managers with Dashboard, calendar, team, Insights, and AI views, plus a separate employee role. AI uses Groq, but the same routing engine works deterministically without a server key or after a provider error.
 >
-> Kummassakin kaaviossa on kaksi palstaa. Lue palstan sisällä ylhäältä alas; nuoli palstojen välillä näyttää yhteyden. Värit tunnistavat teknologioita, eivät valmiusastetta.
+> Both diagrams have two columns. Read from top to bottom within a column; an arrow between columns shows the connection. Colors identify technologies, not readiness.
 
-## 1 · Sovellus käytössä
+## 1 · Application at Runtime
 
 ```mermaid
 flowchart LR
-    subgraph client["ASIAKAS · selain"]
+    subgraph client["CLIENT · browser"]
         direction TB
-        person["Esihenkilö tai työntekijä"]
-        ui["Käyttöliittymä<br/>React · TypeScript"]
-        account["Kirjautuminen ja rekisteröinti<br/>JWT välilehden sessionStoragessa"]
-        request["API-asiakas<br/>HTTPS · JSON"]
-        pwa["Asennettava PWA<br/>Vite"]
-        drafts["Offline-luonnokset<br/>localStorage"]
+        person["Manager or employee"]
+        ui["User interface<br/>React · TypeScript"]
+        account["Sign-in and registration<br/>JWT in tab sessionStorage"]
+        request["API client<br/>HTTPS · JSON"]
+        pwa["Installable PWA<br/>Vite"]
+        drafts["Offline drafts<br/>localStorage"]
         person --> account --> ui --> request
-        ui -. asennus .-> pwa
-        ui -. luonnokset .-> drafts
+        ui -. install .-> pwa
+        ui -. drafts .-> drafts
     end
 
-    subgraph server["PALVELIN · API ja tiedot"]
+    subgraph server["SERVER · API and data"]
         direction TB
         api["Shifty API<br/>C# · ASP.NET Core · .NET 10"]
-        auth["JWT + Manager/Worker-roolit<br/>rajapinnan käyttöoikeudet"]
-        ef["Tietojen käsittely<br/>Entity Framework Core"]
-        database[("PostgreSQL<br/>Neon · työtilakohtaisesti")]
-        memory[("InMemory<br/>paikallisessa kehityksessä")]
-        groq["Groq API<br/>valinnainen AI"]
+        auth["JWT + Manager/Worker roles<br/>API permissions"]
+        ef["Data handling<br/>Entity Framework Core"]
+        database[("PostgreSQL<br/>Neon · per workspace")]
+        memory[("InMemory<br/>local development")]
+        groq["Groq API<br/>optional AI"]
         api --> auth --> ef --> database
-        ef -. paikallinen .-> memory
-        api -->|"pseudonymisoitu konteksti"| groq
-        groq -->|"ehdotus"| api
+        ef -. local .-> memory
+        api -->|"pseudonymized context"| groq
+        groq -->|"suggestion"| api
     end
 
-    request -->|"API-pyyntö"| api
+    request -->|"API request"| api
 
     classDef react fill:#61DAFB,color:#10212B,stroke:#149ECA,stroke-width:2px,font-size:18px
     classDef typescript fill:#3178C6,color:#FFFFFF,stroke:#235A91,stroke-width:2px,font-size:18px
@@ -59,27 +59,27 @@ flowchart LR
     class groq groq
 ```
 
-**Pääpolku:** selain → API → tietokanta. Selain ei yhdistä suoraan tietokantaan. Kirjautuminen ja rekisteröinti luovat JWT:n, jonka työtila- ja roolivaatimukset rajataan JWT-avaimen lisäksi jokaisessa tietokantakyselyssä. Väliaikainen demokirjautuminen luo aina oman työtilan; rekisteröidyn esihenkilön kertakäyttöinen kutsu liittää työntekijän olemassa olevaan työtilaan.
+**Primary path:** browser → API → database. The browser does not connect directly to the database. Sign-in and registration create a JWT, and its workspace and role claims are scoped by the JWT key and additionally in every database query. A temporary demo sign-in always creates its own workspace; a registered manager's single-use invitation connects an employee to an existing workspace.
 
-Offline-luonnokset säilyvät käyttäjän tunnukselle yksilöidyssä selaintallennuksessa, mutta eivät tee API:sta offline-käytettävää. AI-ehdotus validoidaan suunnittelussa ja hyväksynnässä eikä tallennu ilman käyttäjän päätöstä; Groq-avain pysyy palvelimella. Game Mode ja AI-chat palauttavat ehdotuksen, jonka UI näyttää muutoslistana ja `status-proposed`-merkinnöillä kalenterissa ennen erillistä hyväksyntää. Seuraavan kuukauden luonti rajaa generoinnin hyväksyttävän erän kokoon.
+Offline drafts are stored in browser storage isolated by user identifier, but they do not make the API available offline. AI suggestions are validated during planning and approval and are not saved without the user's decision; the Groq key remains on the server. Game Mode and AI chat return a suggestion that the UI shows as a change list and with `status-proposed` markers in the calendar before separate approval. Next-month generation limits the batch size to an acceptable amount.
 
-## 2 · Muutoksesta julkaistuksi sovellukseksi
+## 2 · From Change to Published Application
 
 ```mermaid
 flowchart LR
     subgraph frontend["FRONTEND · Render Static Site"]
         direction TB
-        webCode["Koodimuutos"]
-        staticBuild["Render<br/>frontend-build"]
-        site["Render Static Site<br/>käyttöliittymä"]
+        webCode["Code change"]
+        staticBuild["Render<br/>frontend build"]
+        site["Render Static Site<br/>user interface"]
         webCode --> staticBuild --> site
     end
 
     subgraph backend["API · Render"]
         direction TB
-        apiCode["GitHub-repositorio"]
-        render["Render Blueprint<br/>lukee render.yaml:n"]
-        docker["Docker build<br/>paketoi API:n"]
+        apiCode["GitHub repository"]
+        render["Render Blueprint<br/>reads render.yaml"]
+        docker["Docker build<br/>packages the API"]
         api["ASP.NET Core API"]
         database[("Neon PostgreSQL<br/>DATABASE_URL")]
         groq["Groq API<br/>GROQ_API_KEY"]
@@ -106,69 +106,69 @@ flowchart LR
     class groq groq
 ```
 
-`render.yaml` kytkee frontendin `VITE_API_URL`-arvon API:n julkiseen osoitteeseen ja API:n `ALLOWED_ORIGINS`-arvon frontendin osoitteeseen. `DATABASE_URL`, `GROQ_API_KEY` ja generoitu `JWT_SECRET` pysyvät palvelimen ympäristössä. `neon.ts` sisältää valinnaisen haarapolitiikan, mutta ei sisällä yhteysmerkkijonoa eikä korvaa Renderin ympäristöasetuksia.
+`render.yaml` connects the frontend's `VITE_API_URL` to the API's public address and the API's `ALLOWED_ORIGINS` to the frontend address. `DATABASE_URL`, `GROQ_API_KEY`, and the generated `JWT_SECRET` remain in the server environment. `neon.ts` contains an optional branch policy but does not contain a connection string or replace Render's environment settings.
 
-## 3 · Repositorion moduulit
+## 3 · Repository Modules
 
-| Polku | Sisältö ja riippuvuussuunta |
+| Path | Content and Dependency Direction |
 | --- | --- |
-| `src/main.tsx` | React-sovelluksen käynnistys; lataa `App.tsx`-käyttöliittymän ja tyylit. |
-| `src/App.tsx` | Dashboard-first-navigaatio, Game Mode/Inbox-virta, AI-chat ja hyväksyntä, roolikohtaiset näkymät, tarkka spotlight-opastus, lomakkeet ja offline-jonon UI. Kutsuu `src/api.ts`:ää. |
-| `src/features/planning/PlanningCalendars.tsx` | Viikko- ja kuukausikalenterit, kohde-/työntekijäsuodatus, kuormakatsaus, siirtymä- ja lounastiedot sekä AI:n ehdotusten korostettu esikatselu. |
-| `src/api.ts` | Yksi selaimen HTTP-rajapinta, API-osoitteen valinta, virheiden käsittely ja offline-jonon avain. |
-| `src/types.ts` | Frontendin API-vastauksia ja lomakemuotoja kuvaavat TypeScript-tyypit. |
-| `api/Shifty.Api/Program.cs` | Composition root: ympäristö, PostgreSQL/InMemory, JWT, CORS, rate limiting, seed-ajo ja endpoint-ryhmien rekisteröinti. |
-| `api/Shifty.Api/AuthEndpoints.cs` | Rekisteröinti, demo- ja tavallinen kirjautuminen, oma profiili sekä tiimikutsut. |
-| `api/Shifty.Api/OperationsEndpoints.cs` | Vuorot, kohteet, työntekijät, saatavuus, poikkeukset, työaika, tehtävälistat, ilmoitukset, historia ja analytiikka. |
-| `api/Shifty.Api/AssistantEndpoints.cs` | Groq-pyyntö, vapaa chatti, työkuorma-/etäisyysoptimointi, kuukausigenerointi, deterministinen fallback, sivuvaikutukseton skenaarioehdotus ja erillinen hyväksyntäkirjaus. |
-| `api/Shifty.Api/Models.cs` | EF Core -entiteetit, relaatiotason avaimet ja API:n tietueet. |
-| `api/Shifty.Api/SeedData.cs` | 12 alue- ja koordinaattitietoisia kohdetta, täydet usean käynnin työpäivät, 30 minuutin lounaat, matkaminuutit, yksi paikkailtu poissaolo ja demokäyttäjät. |
-| `api/Shifty.Api/ApiHelpers.cs` | Tokenit, salasana-aineisto, työtila-avaimet, lukitukset ja tapahtumaloki. |
-| `api/Shifty.Api/GuestCleanupService.cs` | Väliaikaisten demotyötilojen ajastettu siivous. |
-| `e2e/`, `integration/`, `pwa/` | Testikerrokset mockatusta UI:sta API-integraatioon ja tuotantobuildin PWA-käyttökokemukseen. |
+| `src/main.tsx` | Starts the React application; loads the `App.tsx` UI and styles. |
+| `src/App.tsx` | Dashboard-first navigation, Game Mode/Inbox flow, AI chat and approval, role-specific views, precise spotlight guidance, forms, and the offline queue UI. Calls `src/api.ts`. |
+| `src/features/planning/PlanningCalendars.tsx` | Week and month calendars, location/employee filtering, workload summary, travel and lunch data, and highlighted previews of AI suggestions. |
+| `src/api.ts` | The browser's single HTTP interface, API-address selection, error handling, and the offline-queue key. |
+| `src/types.ts` | TypeScript types describing frontend API responses and form shapes. |
+| `api/Shifty.Api/Program.cs` | Composition root: environment, PostgreSQL/InMemory, JWT, CORS, rate limiting, seed run, and endpoint-group registration. |
+| `api/Shifty.Api/AuthEndpoints.cs` | Registration, demo and regular sign-in, own profile, and team invitations. |
+| `api/Shifty.Api/OperationsEndpoints.cs` | Shifts, locations, employees, availability, exceptions, working hours, task lists, notifications, history, and analytics. |
+| `api/Shifty.Api/AssistantEndpoints.cs` | Groq request, free-form chat, workload/distance optimization, month generation, deterministic fallback, side-effect-free scenario suggestion, and separate approval logging. |
+| `api/Shifty.Api/Models.cs` | EF Core entities, relationship-level keys, and API records. |
+| `api/Shifty.Api/SeedData.cs` | 12 locations with area and coordinate data, complete multi-visit workdays, 30-minute lunches, travel minutes, one covered absence, and demo users. |
+| `api/Shifty.Api/ApiHelpers.cs` | Tokens, password material, workspace keys, locks, and event logging. |
+| `api/Shifty.Api/GuestCleanupService.cs` | Scheduled cleanup of temporary demo workspaces. |
+| `e2e/`, `integration/`, `pwa/` | Test layers from mocked UI to API integration and the production-build PWA experience. |
 
-### Teknologioiden väriselite
+### Technology Color Legend
 
-Värikoodit ovat teknologioiden tunnistettavia brändivärejä (likimääräisiä), eivät tilamerkkejä.
+Color codes are recognizable (approximate) technology brand colors, not status indicators.
 
-| Väri | Teknologia | Missä ja miksi |
+| Color | Technology | Where and Why |
 | --- | --- | --- |
-| <span style="color:#61DAFB">■</span> `#61DAFB` | React | Selainkäyttöliittymän näkymät ja käyttöliittymätila. |
-| <span style="color:#3178C6">■</span> `#3178C6` | TypeScript | Käyttöliittymän tyypit ja API-pyynnöt. |
-| <span style="color:#E34F26">■</span> `#E34F26` | HTML | Selainkäyttöliittymän dokumenttirunko. |
-| <span style="color:#1572B6">■</span> `#1572B6` | CSS | Sovelluksen tyylit ja responsiivinen ulkoasu. |
-| <span style="color:#646CFF">■</span> `#646CFF` | Vite + PWA-plugin | Frontendin kehitys- ja build-työkalut sekä asennettava PWA. |
-| <span style="color:#512BD4">■</span> `#512BD4` | C# + .NET 10 / ASP.NET Core | API, kirjautuminen ja sovelluksen liiketoimintasäännöt. |
-| <span style="color:#512BD4">■</span> `#512BD4` | Entity Framework Core | API:n tietokantatoiminnot. |
-| <span style="color:#6B7280">■</span> `#6B7280` | JWT bearer | Tunnistaa kirjautuneen käyttäjän suojatuilla API-reiteillä. |
-| <span style="color:#4169E1">■</span> `#4169E1` | PostgreSQL + Npgsql | Julkaisun pysyvä tietokanta ja .NET-yhteys siihen. |
-| <span style="color:#6B7280">■</span> `#6B7280` | Web Storage (`localStorage`) | Offline-tilassa odottavat vuoroluonnokset selaimessa. |
-| <span style="color:#2496ED">■</span> `#2496ED` | Docker | API:n paketointi Render-julkaisua varten. |
-| <span style="color:#24292F">■</span> `#24292F` | GitHub | Lähdekoodin säilytys ja Renderin julkaisulähde. |
-| <span style="color:#24292F">■</span> `#24292F` | Render | Frontendin staattinen julkaisu ja Docker-pohjaisen API:n ajo. |
-| <span style="color:#24292F">■</span> `#24292F` | Groq API | Valinnainen AI-suunnittelija; avain pysyy palvelimella. |
-| <span style="color:#2EAD33">■</span> `#2EAD33` | Playwright | Selain-, PWA- ja API-integraatiotestit. |
-| <span style="color:#339933">■</span> `#339933` | Node.js + npm | Frontendin riippuvuuksien asennus, kehitys ja testikomennot. |
+| <span style="color:#61DAFB">■</span> `#61DAFB` | React | Browser views and UI state. |
+| <span style="color:#3178C6">■</span> `#3178C6` | TypeScript | Frontend types and API requests. |
+| <span style="color:#E34F26">■</span> `#E34F26` | HTML | Browser document shell. |
+| <span style="color:#1572B6">■</span> `#1572B6` | CSS | Application styles and responsive appearance. |
+| <span style="color:#646CFF">■</span> `#646CFF` | Vite + PWA plugin | Frontend development and build tools and installable PWA. |
+| <span style="color:#512BD4">■</span> `#512BD4` | C# + .NET 10 / ASP.NET Core | API, authentication, and business rules. |
+| <span style="color:#512BD4">■</span> `#512BD4` | Entity Framework Core | API database operations. |
+| <span style="color:#6B7280">■</span> `#6B7280` | JWT bearer | Identifies the signed-in user on protected API routes. |
+| <span style="color:#4169E1">■</span> `#4169E1` | PostgreSQL + Npgsql | Persistent production database and its .NET connection. |
+| <span style="color:#6B7280">■</span> `#6B7280` | Web Storage (`localStorage`) | Shift drafts waiting in the browser while offline. |
+| <span style="color:#2496ED">■</span> `#2496ED` | Docker | Packaging the API for Render deployment. |
+| <span style="color:#24292F">■</span> `#24292F` | GitHub | Source storage and deployment source for Render. |
+| <span style="color:#24292F">■</span> `#24292F` | Render | Static frontend hosting and Docker-based API execution. |
+| <span style="color:#24292F">■</span> `#24292F` | Groq API | Optional AI planner; the key remains on the server. |
+| <span style="color:#2EAD33">■</span> `#2EAD33` | Playwright | Browser, PWA, and API integration tests. |
+| <span style="color:#339933">■</span> `#339933` | Node.js + npm | Frontend dependency installation, development, and test commands. |
 
-## Toteutunut ja hyväksytty
+## Implemented and Approved
 
-| Osa | Tila | Mitä tila tarkoittaa |
+| Area | Status | Meaning |
 | --- | --- | --- |
-| Frontend, kaksikielisyys ja työnkulut | ✅ Toteutettu ja hyväksytty | React-käyttöliittymä, roolikohtaiset näkymät ja työvuorotoiminnot on tarkistettu julkaistussa demossa. |
-| Tilit, kutsut, roolirajat ja tietomalli | ✅ Toteutettu ja hyväksytty | Rekisteröinti, kertakäyttökutsut, JWT, Manager/Worker-roolit ja työtilaan rajatut kyselyt toimivat. |
-| PWA ja offline-luonnosjono | ✅ Toteutettu ja hyväksytty | Asennettava sovelluskuori ja käyttäjäkohtaiset luonnokset on tarkistettu; API-vastauksia ei välimuistintallenneta. |
-| Docker, Render, Neon ja PostgreSQL | ✅ Toteutettu ja hyväksytty | Julkaisuketju, ympäristömuuttujat ja PostgreSQL-toiminta on testattu päästä päähän. |
-| Groq-integraatio | ✅ Toteutettu ja hyväksytty | Oikea julkaisuavain, malli, validointi ja käyttäjän erillinen hyväksyntä on tarkistettu. |
-| Testit | ✅ Hyväksytty | Lint, build, selain-, PWA- ja integraatiotestit sekä PostgreSQL-rinnakkaisuustesti on läpäisty. |
-| Julkaistu demo | ✅ Hyväksytty | Molemmat roolit, poikkeustilanteet, AI, mobiili ja työpöytä on hyväksytty. |
+| Frontend, bilingual support, and workflows | ✅ Implemented and approved | The React UI, role-specific views, and shift operations have been checked in the published demo. |
+| Accounts, invitations, role boundaries, and data model | ✅ Implemented and approved | Registration, single-use invitations, JWT, Manager/Worker roles, and workspace-scoped queries work. |
+| PWA and offline draft queue | ✅ Implemented and approved | The installable shell and user-specific drafts have been checked; API responses are not cached. |
+| Docker, Render, Neon, and PostgreSQL | ✅ Implemented and approved | The deployment pipeline, environment variables, and PostgreSQL operation were tested end to end. |
+| Groq integration | ✅ Implemented and approved | The actual production key, model, validation, and separate user approval have been checked. |
+| Tests | ✅ Approved | Lint, build, browser, PWA, and integration tests, plus the PostgreSQL concurrency test, have passed. |
+| Published demo | ✅ Approved | Both roles, exceptions, AI, mobile, and desktop have been approved. |
 
-Tila on repositorioon kirjattu hyväksyntä, ei automaattinen mittaus. Tarjoajan, mallin, tietokantaskeeman tai keskeisen koodin muuttuessa varmista vaikutus ja päivitä tämä taulukko. Katso käyttöönotto-ohjeet [ROADMAP.md](ROADMAP.md):stä.
+The status is an acceptance recorded in the repository, not an automated measurement. If the provider, model, database schema, or key code changes, verify the impact and update this table. See deployment instructions in [ROADMAP.md](ROADMAP.md).
 
-## Pidä kartta ajan tasalla
+## Keep the Map Current
 
-Kun vaihe tai tekninen kokonaisuus valmistuu, päivitä samalla kertaa:
+When a phase or technical subsystem is completed, update all of the following together:
 
-1. tämän tiedoston kaaviot, moduulikartta, teknologiat ja **Toteutunut ja hyväksytty** -taulukko;
-2. [ROADMAP.md](ROADMAP.md):n Kanban-tehtävät ja vaiheiden tila.
+1. this file's diagrams, module map, technologies, and **Implemented and Approved** table;
+2. the Kanban tasks and phase status in [ROADMAP.md](ROADMAP.md).
 
-Merkitse toteutetuksi vasta, kun muutos on koodissa ja sen edellyttämät tarkistukset on tehty. Erota aina **toteutettu koodissa** ja **vahvistettu julkaistussa ympäristössä**. Älä merkitse julkaisu-, salaisuus- tai laitetarkistusta valmiiksi pelkän konfiguraation perusteella.
+Mark something complete only when its code change and required checks are complete. Always distinguish between **implemented in code** and **verified in the published environment**. Do not mark publication, secret, or device checks complete based on configuration alone.

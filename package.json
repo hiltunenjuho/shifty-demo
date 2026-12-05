@@ -1,7 +1,9 @@
 {
-  "name": "shifty-demo",
+  "name": "shifty-cleaning-shift-demo",
   "private": true,
   "version": "1.0.0",
+  "description": "A bilingual shift-planning and team-operations demo for a fictional cleaning company.",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",

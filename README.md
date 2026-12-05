@@ -2,75 +2,107 @@
 
 # Shifty
 
-**Juhon Siivousyrityksen vuorosuunnittelu, poissaolojen paikkailu, Game Mode ja työntekijän oma vuoronäkymä yhdessä demossa.**
+**Shift planning, absence coverage, Game Mode, and an employee's personal shift view for Juhon Siivousyritys in one demo.**
 
-Shifty on erästä työhakemusta varten rakennettu selainpohjainen minidemo kuvitteellisen siivoustiimin päivittäiseen työvuorojen hallintaan. Esihenkilön oletusnäkymä on Dashboard, jonka jälkeen päävälilehdillä avautuvat Kalenterit, Tiimi, Insights ja AI. Työntekijä näkee vain oman vuoronsa, tehtävälistansa, työaikansa ja pyynnöt.
+Shifty is a browser-based mini demo built for a job application to manage the daily shifts of a fictional cleaning team. A manager lands on the Dashboard, followed by the main Calendar, Team, Insights, and AI tabs. Employees can see only their own shifts, task list, working hours, and requests.
 
-**AI on osa vuorosuunnittelua:** chatti käyttää Groq-palvelua, jos palvelimella on `GROQ_API_KEY`; ilman avainta tai palveluntarjoajavirheessä sama rajapinta käyttää determinististä reittioptimointimoottoria. AI tasapainottaa työkuormaa, lyhentää kohteiden välisiä kilometrejä ja minuutteja sekä säilyttää lounasikkunat. Jokainen ehdotus näyttää vanhan ja uuden kohteen, vaikutuksen työaikaan ja erillisen kalenteriesikatselun; muutoksia ei tallenneta ilman **Hyväksy muutokset** -toimintoa.
+**AI is part of shift planning:** the chat uses Groq when `GROQ_API_KEY` is configured on the server; without the key or after a provider error, the same endpoint uses a deterministic route-optimization engine. AI balances workloads, reduces kilometers and minutes between locations, and preserves lunch windows. Every suggestion shows the old and new location, its effect on working hours, and a separate calendar preview; changes are not saved without **Approve changes**.
 
-> Kaikki tiimit, henkilöt ja tilanteet ovat kuvitteellisia. Älä syötä oikeita henkilötietoja tai luottamuksellisia tietoja. Demoa ei yhdistetä oikeisiin yritysjärjestelmiin.
+> Every team, person, and scenario is fictional. Do not enter real personal or confidential information. The demo is not connected to real business systems.
 
-## Kokeile
+## Live Demo and Status
 
-- **Demolinkki:** [shifty-demo.onrender.com](https://shifty-demo.onrender.com/) — julkaistu demo on hyväksytty työpöydällä ja mobiililaitteilla.
-- **Lähdekoodi:** [github.com/hiltunenjuho/shifty-demo](https://github.com/hiltunenjuho/shifty-demo).
+- **Live demo:** [shifty-demo.onrender.com](https://shifty-demo.onrender.com/) — approved for desktop and mobile use.
+- **Source code:** [github.com/hiltunenjuho/shifty-demo](https://github.com/hiltunenjuho/shifty-demo).
 
-| Rooli | Käyttäjätunnus | Salasana |
+| Role | Username | Password |
 | --- | --- | --- |
-| Esihenkilö | `demo` | `ShiftyDemo2026!` |
-| Työntekijä (Aino Laine) | `demo-worker` | `ShiftyDemo2026!` |
+| Manager | `demo` | `ShiftyDemo2026!` |
+| Employee (Aino Laine) | `demo-worker` | `ShiftyDemo2026!` |
 
-Tunnukset ovat julkisia ja tarkoitettu **vain demoon**. Kirjautumissivulla voi käyttää myös roolikohtaisia pikapainikkeita. Jokainen demokirjautuminen luo erillisen tilapäisen työtilan: esihenkilön tekemät muutokset eivät siirry työntekijän näkymään eikä toisen kokeilijan tietoihin. Istunto vanhenee kahdeksassa tunnissa; työtila poistetaan aikaisintaan 24 tunnin jälkeen siivouksen yhteydessä. Valikon **Kirjaudu ulos** mahdollistaa roolin vaihtamisen.
+These credentials are public and intended **only for the demo**. The sign-in page also provides role-specific quick buttons. Each demo sign-in creates a separate temporary workspace: changes made by a manager do not transfer to an employee view or another visitor's data. A session expires after eight hours; the workspace is deleted during cleanup no earlier than 24 hours later. **Sign out** in the menu allows you to switch roles.
 
-Ensimmäisellä kirjautumisella näytetään roolikohtainen opastus. Sen voi ohittaa tai avata valikosta uudelleen. Valinta muistetaan roolikohtaisesti saman selaimen välilehti-istunnon ajan.
+A role-specific guide appears on first sign-in. It can be skipped or reopened from the menu. That choice is remembered per role for the current browser-tab session.
 
-### Esimerkkityönkulut
+### Example Workflows
 
-1. Kirjaudu esihenkilönä. **Dashboard** näyttää päivän kokonaisuuden, tulevat vuorot, työkuorman ja poissaolon.
-2. Avaa **Kalenterit** ja vaihda Viikko/Kuukausi-näkymää tai suodata kohteen tai työntekijän mukaan. Vahvistettu, paikattu, ristiriitainen, lounas, siirtymä ja esikatseltu ehdotus erottuvat tekstillä ja värein.
-3. Avaa **Game Mode**, valitse skenaario ja siirry Inboxiin. Ratkaise tehtävä yhden klikkauksen AI-ratkaisulla tai suoraan kalenterissa.
-4. Avaa **AI**, tee vapaamuotoinen pyyntö tai valitse **Optimoi viikko** / **Luo seuraavan kuukauden vuorot**. Tarkista muutoslista ja valitse **Esikatsele kalenterissa** ennen hyväksyntää.
-5. Kirjaudu ulos tai vaihda roolia: työntekijänä Aino näkee vain omat vuorot, tehtävät, kellotuksen sekä vapaa-/vuoronvaihtopyynnön.
+1. Sign in as a manager. The **Dashboard** presents the current day, upcoming shifts, workload, and absences.
+2. Open **Calendars** and switch between Week and Month views, or filter by location or employee. Confirmed, covered, conflicting, lunch, travel, and previewed suggestions are distinguished by text and color.
+3. Open **Game Mode**, select a scenario, and proceed to the Inbox. Solve the task with a one-click AI solution or directly in the calendar.
+4. Open **AI**, make a free-form request, or select **Optimize week** / **Create next month's shifts**. Review the change list and select **Preview in calendar** before approval.
+5. Sign out or switch roles: as Aino, an employee sees only her own shifts, tasks, time tracking, and leave or shift-swap requests.
 
-Esihenkilö voi myös lisätä työntekijöitä ja kohteita, kirjata saatavuutta, luoda toistuvia vuoroja, katsoa viikkoanalytiikkaa ja tapahtumahistoriaa sekä käyttää tekoälysuunnittelijaa. Tekoälyn ehdotukset validoidaan eikä niitä tallenneta ilman erillistä hyväksyntää. Rekisteröityneet esihenkilötilit voivat luoda kertakäyttöisiä kutsuja, joilla työntekijä liittyy samaan työtilaan; kutsuja ei voi luoda väliaikaisessa demotyötilassa.
+A manager can also add employees and locations, record availability, create recurring shifts, view weekly analytics and event history, and use the AI planner. AI suggestions are validated and never saved without separate approval. Registered manager accounts can create single-use invitations that let an employee join the same workspace; invitations cannot be created in a temporary demo workspace.
 
-## Kuvitteellinen tiimi ja kaupungin kohteet
+The five-person fictional team covers 12 fictional locations across different Helsinki areas. Locations include area and coordinate data, allowing the API to calculate realistic fictional distances and travel times. Employees have workdays with multiple visits, 30-minute lunch windows, and one already-covered absence for Aino. Team members do not require separate skill lists: shift allocation considers availability, workload, overlaps, lunch, and route.
 
-Viisi tiimiläistä huolehtii 12 kuvitteellisesta kohteesta eri Helsingin alueilla. Kohteilla on alue- ja koordinaattitieto, joista API laskee realistiset kuvitteelliset kilometri- ja siirtymäajat. Työntekijöille on tallennettu usean käynnin työpäiviä, 30 minuutin lounasikkunoita ja yksi jo paikkailtu Ainon poissaolo. Tiimin jäseniltä ei vaadita erillisiä osaamislistoja: vuoronjakoon vaikuttavat saatavuus, kuormitus, päällekkäisyydet, lounas ja reitti.
+## Screenshots
 
-## Mitä projekti sisältää
+![Shifty dashboard showing the shift-planning interface](public/screenshot.png)
 
-- **Tilat ja tunnistus:** kirjautuminen, uuden esihenkilötyötilan rekisteröinti, kertakäyttöiset työntekijäkutsut sekä väliaikaiset erilliset demotyötilat.
-- **Työnjohto:** vuorojen luonti, muokkaus, peruuttaminen ja viikkotoisto; työntekijöiden, 12 alueellisen kohteen, koordinaattien ja saatavuuden hallinta.
-- **Kalenteri:** viikko- ja kuukausinäkymä, kohde- ja työntekijäsuodatus, työkuorma sekä selkeä vuorotilojen värikoodaus.
-- **Game Mode ja Inbox:** skenaariovalinta, ilmoitusbadge, avattava tehtäväkortti ja AI- tai käsinratkaisu.
-- **Poikkeustilanteet:** saatavuuden, työkuorman ja päällekkäisyyksien tarkistus, sijaisten etsintä ja vuoron siirto.
-- **Työntekijätyönkulku:** omien vuorojen näkyminen, työaikakirjaus, tehtävälista sekä vuoronvaihto-, vapaa- ja poissaolopyyntö.
-- **Tilannekuva:** ilmoitukset, tapahtumahistoria, viikkotason työkuormatilasto ja Insightsin AI-yhteenveto.
-- **AI, reitit ja PWA:** Groq + deterministinen etäisyysoptimointi, kuukausisuunnitelma, näkyvä muutoslista, kalenteriesikatselu ja hyväksyntä ennen tallennusta sekä asennettava sovelluskuori ja käyttäjäkohtainen offline-vuoroluonnosjono.
-- **Ulkoasu:** pistettömään SVG-logoon yhdistetty brändi, syvä karmiininpunainen paletti sekä tumman ja vaalean teeman kontrastikorjaukset. FI näyttää 24 tunnin kellon (`08:00`) ja EN 12 tunnin kellon (`8:00 AM`).
-- **Rajaus:** tavoitteena on toimiva kuvitteellinen työnhakudemo, ei tuotantotason siivousyrityksen järjestelmä.
+## Key Features
 
-## Käynnistä paikallisesti
+- **Accounts and identity:** sign-in, registration of a new manager workspace, single-use employee invitations, and isolated temporary demo workspaces.
+- **Operations:** creation, editing, cancellation, and weekly recurrence of shifts; management of employees, 12 regional locations, coordinates, and availability.
+- **Calendar:** week and month views, location and employee filtering, workload, and clear color coding for shift states.
+- **Game Mode and Inbox:** scenario selection, notification badge, expandable task card, and AI or manual resolution.
+- **Exceptions:** availability, workload, and overlap checks; substitute search; and shift reassignment.
+- **Employee workflow:** personal shifts, time tracking, task list, and shift-swap, leave, and absence requests.
+- **Overview:** notifications, event history, weekly workload statistics, and an AI summary in Insights.
+- **AI, routes, and PWA:** Groq plus deterministic distance optimization, month planning, a visible change list, calendar preview and approval before saving, plus an installable app shell and user-specific offline shift-draft queue.
+- **Appearance:** brand built around a dotless SVG logo, a deep crimson palette, and contrast corrections for dark and light themes. Finnish uses a 24-hour clock (`08:00`), while English uses a 12-hour clock (`8:00 AM`).
+- **Scope:** this is a functional fictional job-application demo, not a production cleaning-company system.
 
-Tarvitset Node.js:n (Render-build käyttää versiota 22), npm:n ja .NET 10 SDK:n. Komennot suoritetaan projektin juuresta PowerShellissä.
+## Technology Stack
 
-1. Asenna riippuvuudet: `npm ci`.
-2. Käynnistä API ensimmäisessä terminaalissa:
+- **Frontend:** React, TypeScript, and Vite; Finnish and English; installable PWA.
+- **Backend:** ASP.NET Core 10 minimal API, JWT authentication, role boundaries, rate limits, and workspace-scoped data.
+- **Database:** PostgreSQL in production; EF Core InMemory for local development without a database connection.
+- **AI:** Groq through the server plus a deterministic rules-engine fallback. The user's request and limited pseudonymized scheduling context are sent to the service; the key never belongs in the browser. Full-month suggestions are validated before approval.
+- **Offline:** an installable app shell and locally queued new-shift drafts. API responses are not cached offline.
+- **Isolation:** every demo sign-in receives its own temporary workspace; registered workspaces can share data with invited employee accounts.
+
+## Architecture and Code Layout
+
+| Path | Responsibility |
+| --- | --- |
+| `src/` | React frontend, API client, and types; application startup is in `main.tsx` |
+| `api/Shifty.Api/` | ASP.NET Core minimal API; `Program.cs` wires the database, JWT, CORS, limits, and endpoint modules |
+| `api/Dockerfile` | Multi-stage .NET 10 image for publishing the API |
+| `e2e/` | Mocked browser and UI tests |
+| `integration/` | API, browser, concurrency, and simulated AI-provider integration tests |
+| `pwa/` | Tests for offline and installation resources in the production build |
+| `public/` | PWA icons and other directly published assets |
+| `vite.config.ts` | Frontend, build, and PWA Workbox configuration |
+| `render.yaml` | Render frontend and API services and their environment-variable references |
+| `neon.ts` | Optional Neon branch lifecycle and `@neon/config` policy |
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for a detailed architecture map and the main code paths.
+
+## Requirements and Local Setup
+
+You need Node.js (the Render build uses version 22), npm, and the .NET 10 SDK. Run commands from the project root in PowerShell.
+
+1. Install dependencies: `npm ci`.
+2. Start the API in the first terminal:
 
    ```powershell
    $env:ASPNETCORE_ENVIRONMENT = 'Development'
    dotnet run --project api\Shifty.Api\Shifty.Api.csproj --urls http://localhost:5080
    ```
 
-3. Käynnistä käyttöliittymä toisessa terminaalissa: `npm run dev`.
-4. Avaa Viten ilmoittama osoite, normaalisti [localhost:5173](http://localhost:5173/).
+3. Start the frontend in a second terminal: `npm run dev`.
+4. Open the address reported by Vite, normally [localhost:5173](http://localhost:5173/).
 
-Paikallinen Development-API käyttää oletuksena muistissa olevaa tietokantaa; tiedot katoavat API:n uudelleenkäynnistyksessä. Se ei tarvitse tietokantaa eikä salaisuuksia ydintoimintoihin. `GROQ_API_KEY` aktivoi kielimallin; ilman sitä AI-chat, optimointi ja kuukausisuunnitelma toimivat deterministisellä sääntömoottorilla. Käytä vain kuvitteellisia tietoja. Tuotantoon tarvitaan PostgreSQL ja erillinen JWT-salaisuus; katso [ROADMAP](ROADMAP.md).
+The local Development API uses an in-memory database by default, so data is lost when the API restarts. It needs neither a database nor secrets for core functionality. `GROQ_API_KEY` enables the language model; without it, AI chat, optimization, and month planning use the deterministic rules engine. Use fictional data only. Production requires PostgreSQL and a separate JWT secret; see [ROADMAP.md](ROADMAP.md).
 
-Jos kehität PostgreSQL-yhteydellä, kopioi ympäristömuuttujien nimet [api/.env.example](api/.env.example)-tiedostosta ja aseta arvot API-prosessin ympäristöön. ASP.NET Core ei lataa projektin `.env`-tiedostoa automaattisesti. Käytä paikalliseen kehitykseen ja testaukseen erillistä tietokantaa tai Neon-haaraa, älä tuotantotietokantaa. [neon.ts](neon.ts) määrittää valinnaisen `@neon/config`-haarapolitiikan, mutta ei siirrä yhteysmerkkijonoa API-prosessiin. Renderissä salaisuudet asetetaan palvelun Environment-näkymässä; yhteysmerkkijonoa ei pidä lisätä repositorioon.
+## Environment and Secrets
 
-## Testaus
+When developing with PostgreSQL, copy the environment-variable names from [api/.env.example](api/.env.example) and set their values in the API process environment. ASP.NET Core does not automatically load the project's `.env` file. Use a separate database or Neon branch for local development and testing, never the production database. [neon.ts](neon.ts) defines an optional `@neon/config` branch policy but does not transfer the connection string to the API process. In Render, configure secrets in the service's Environment view; never add a connection string to the repository.
+
+**Never place secrets in the browser, source code, commits, or `VITE_` variables.** The demo credentials above are intentionally public and do not protect real data.
+
+## Testing, Build, and Lint
 
 ```powershell
 npm run lint
@@ -80,38 +112,14 @@ npm run test:integration
 npm run test:pwa
 ```
 
-Testit käyttävät Playwrightia ja paikallisesti asennettua Chromea. PWA-testi tarvitsee ensin onnistuneen buildin. Integraatiotesti käyttää oletuksena muistitietokantaa ja simuloitua AI-palveluntarjoajaa; PostgreSQL:n rinnakkaisuustesti tarvitsee erillisen testitietokannan `SHIFTY_TEST_DATABASE_URL`-muuttujassa. Älä käytä tuotantotietokantaa testaukseen.
+Tests use Playwright and a locally installed Chrome browser. The PWA test requires a successful build first. The integration test uses an in-memory database and simulated AI provider by default; the PostgreSQL concurrency test requires a separate test database in `SHIFTY_TEST_DATABASE_URL`. Never use a production database for testing.
 
-Lint, frontend- ja Release API-build, sekä tosisovelluksen työpöytäläpikäynti (1280×800) ja mobiililäpikäynti (390×844) tarkistetaan jokaisen laajemman UI- ja AI-muutoksen yhteydessä. Skenaario-, AI-chat-, kuukausi-, esikatselu-, hyväksyntä-, sekä kalenteri-, rooli-, teema- ja info-dialogityönkulut kuuluvat hyväksyntään.
+Lint, the frontend and Release API builds, and the real-application desktop walkthrough (1280×800) and mobile walkthrough (390×844) are checked with every broader UI or AI change. Scenario, AI chat, month, preview, approval, calendar, role, theme, and information-dialog workflows are part of acceptance.
 
-## Toteutus
+## Deployment
 
-- **Käyttöliittymä:** React, TypeScript ja Vite; suomi ja englanti sekä asennettava PWA.
-- **Palvelin:** ASP.NET Core 10 -minimal API, JWT-tunnistautuminen, roolirajat, pyyntörajat ja työtilakohtainen tietojen rajaus.
-- **Tietokanta:** PostgreSQL tuotannossa; EF Core InMemory paikallisessa kehityksessä ilman tietokantayhteyttä.
-- **AI:** palvelimen kautta käytettävä Groq sekä deterministinen sääntömoottorifallback. Palvelulle lähetetään käyttäjän pyyntö ja rajattu pseudonymisoitu vuorosuunnittelukonteksti; avain ei kuulu selaimeen. Koko kuukauden ehdotukset tarkistetaan ennen hyväksyntää.
-- **Offline:** asennettu sovelluskuori ja paikallisesti jonotetut uudet vuoroluonnokset. API-vastauksia ei tallenneta offline-välimuistiin.
-- **Erillisyys:** jokainen demokirjautuminen saa oman väliaikaisen työtilan; rekisteröity työtila voi jakaa tietonsa kutsuttujen työntekijätilien kanssa.
+Deployment, required secret values, operational acceptance instructions, and known limitations are documented in [ROADMAP.md](ROADMAP.md). The production database schema is still created with `EnsureCreated`, not migrations, so an existing schema is not updated automatically. Check provider-specific free-tier limits, availability, and possible charges before deployment.
 
-## Repositorion rakenne
+## License
 
-| Polku | Vastuu |
-| --- | --- |
-| `src/` | React-käyttöliittymä, API-asiakas ja tyypit; käynnistys tapahtuu `main.tsx`-tiedostosta |
-| `api/Shifty.Api/` | ASP.NET Core -minimal API; `Program.cs` kytkee tietokannan, JWT:n, CORS:n, rajoitukset ja endpoint-moduulit |
-| `api/Dockerfile` | API:n monivaiheinen .NET 10 -julkaisukuva |
-| `e2e/` | Mockatut selain- ja käyttöliittymätestit |
-| `integration/` | API-, selain-, rinnakkaisuus- ja simuloidun AI-palvelun integraatiotestit |
-| `pwa/` | Tuotantobuildin offline- ja asennusresurssien testi |
-| `public/` | PWA-ikonit ja muut suoraan julkaistavat resurssit |
-| `vite.config.ts` | Frontend, build ja PWA:n Workbox-konfiguraatio |
-| `render.yaml` | Renderin frontend- ja API-palvelut sekä niiden ympäristömuuttujien viittaukset |
-| `neon.ts` | Valinnainen Neon-haarojen elinkaari- ja `@neon/config`-asetus |
-
-Arkkitehtuuri ja pääpolut on kuvattu yksityiskohtaisemmin [ARCHITECTURE.md](ARCHITECTURE.md):ssä.
-
-## Rajaukset ja jatkotoimet
-
-Julkaisun, tarvittavien salaisten arvojen ja hyväksymisen operatiiviset ohjeet sekä tunnetut rajaukset kuvataan [roadmapissa](ROADMAP.md). Tuotantotietokannan skeema luodaan edelleen `EnsureCreated`-toiminnolla, ei migraatioilla: olemassa olevaa skeemaa ei päivitetä automaattisesti. Ilmaispalvelujen käyttörajoitukset, saatavuus ja mahdolliset maksut on tarkistettava palveluntarjoajilta.
-
-Lisenssi: [MIT](LICENSE).
+Licensed under the [MIT License](LICENSE).

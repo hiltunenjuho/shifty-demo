@@ -1,114 +1,114 @@
-# Shiftyn roadmap
+# Shifty Roadmap
 
-Tavoitteena on selkeä ja luotettava **työnhakudemo**, ei valmis kaupallinen tuote. Demo on nyt hyväksytty: molemmat roolit, keskeiset työnkulut ja poikkeustilanteet toimivat julkaistussa ympäristössä, tekoälyapuri vastaa, ohjeet vastaavat nykykoodia ja jäljellä olevat rajaukset on kuvattu.
+The goal is a clear and reliable **job-application demo**, not a finished commercial product. The demo is now approved: both roles, the core workflows, and exceptional situations work in the published environment, the AI assistant responds, the instructions match the current code, and the remaining limitations are documented.
 
-## Kanban: mitä on tehty ja mitä seuraavaksi?
+## Kanban: What Is Complete and What Is Next?
 
-Arkkitehtuurin kokonaiskuva ja teknologiavärien selite ovat [ARCHITECTURE.md](ARCHITECTURE.md):ssä.
+The architecture overview and technology color legend are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-### ✅ Valmis koodissa
+### ✅ Complete in Code
 
-- [x] React- ja TypeScript-käyttöliittymä, roolikohtaiset työnkulut ja kaksikielisyys.
-- [x] ASP.NET Core API, JWT-roolirajat sekä kehitys- ja tuotantotietokannan kytkennät.
-- [x] PWA, selaimen offline-vuoroluonnokset ja Playwright-testit.
-- [x] Docker- ja Render-konfiguraatiot frontendille ja API:lle.
-- [x] Arkkitehtuurikartta ja sen teknologia- sekä tilaselitteet.
-- [x] Repositorion rakenne on siivottu: frontend, API, testit, julkaisukonfiguraatio ja dokumentaatio on rajattu selkeisiin kokonaisuuksiin.
+- [x] React and TypeScript UI, role-specific workflows, and bilingual support.
+- [x] ASP.NET Core API, JWT role boundaries, and development and production database connections.
+- [x] PWA, browser-based offline shift drafts, and Playwright tests.
+- [x] Docker and Render configurations for the frontend and API.
+- [x] Architecture map and its technology and status legends.
+- [x] Cleaned repository structure: frontend, API, tests, deployment configuration, and documentation are separated into clear areas.
 
-### ✅ Hyväksytty julkaisussa
+### ✅ Approved in Production
 
-- [x] Neon- ja Render-asetukset sekä julkaistu demo toimivat päästä päähän.
-- [x] Oikea Groq-avain ja käytettävissä oleva malli toimivat julkaistussa API:ssa.
-- [x] PostgreSQL:n rinnakkaisuustesti ja julkaistun demon hyväksyntätestit on ajettu.
-- [x] Mobiili- ja työpöytänäkymät sekä PWA on tarkistettu oikeilla laitteilla.
+- [x] Neon and Render configuration and the published demo work end to end.
+- [x] The production Groq key and an available model work in the published API.
+- [x] The PostgreSQL concurrency test and published-demo acceptance tests have been run.
+- [x] Mobile and desktop views and the PWA have been checked on real devices.
 
-### 🔄 Päivityskäytäntö
+### 🔄 Update Policy
 
-Kun koodi, infrastruktuuri tai hyväksyntä muuttuu, päivitä tämän Kanbanin tehtävä, vaiheiden tilataulukko, [README](README.md) ja [arkkitehtuurikartta](ARCHITECTURE.md) samalla kertaa. Pidä koodissa toteutettu ja julkaistussa ympäristössä varmennettu tila erillään; älä merkitse hyväksyntää valmiiksi pelkän konfiguraation perusteella.
+When code, infrastructure, or acceptance changes, update this Kanban task, the phase status table, [README.md](README.md), and [ARCHITECTURE.md](ARCHITECTURE.md) together. Keep implementation in code separate from verification in the published environment; do not mark acceptance complete based on configuration alone.
 
-## Vaiheet ja nykytila
+## Phases and Current Status
 
-| Vaihe | Sisältö | Tila |
+| Phase | Scope | Status |
 | --- | --- | --- |
-| 1. Perusta | React-käyttöliittymä, ASP.NET Core -API, työtilat ja kuvitteelliset lähtötiedot | Toteutettu koodissa |
-| 2. Työnkulut | Vuorosuunnittelu, poissaolo ja sijainen, työntekijän vuoro ja tehtävälista | Toteutettu koodissa |
-| 3. Kokeiltavuus | Kaksi erillistä demoroolia, arvottavat tilanteet, roolikohtainen opastus ja uloskirjautuminen | Toteutettu, testattu ja hyväksytty |
-| 4. Laatu | Kielten ja ulkoasun viimeistely, automaattiset testit, PostgreSQL-rinnakkaisuus ja laitetarkistukset | Lint, build, selain-, PWA- ja integraatiotestit sekä oikeat laitetarkistukset hyväksytty |
-| 5. Julkaisu | Render, Neon ja Groq | Julkaistu ja tarkistettu päästä päähän |
-| 6. Valmis demo | Molemmat roolit, työnkulut, poikkeus ja AI toimivat julkaistuna; dokumentaatio ja rajoitukset vastaavat todellisuutta | Hyväksytty |
+| 1. Foundation | React UI, ASP.NET Core API, workspaces, and fictional initial data | Implemented in code |
+| 2. Workflows | Shift planning, absence and substitute coverage, employee shifts and task list | Implemented in code |
+| 3. Try-out Experience | Two separate demo roles, randomized scenarios, role-specific guidance, and sign-out | Implemented, tested, and approved |
+| 4. Quality | Language and appearance finishing, automated tests, PostgreSQL concurrency, and device checks | Lint, build, browser, PWA, and integration tests plus real-device checks approved |
+| 5. Deployment | Render, Neon, and Groq | Published and checked end to end |
+| 6. Ready Demo | Both roles, workflows, exceptions, and AI work when published; documentation and limitations match reality | Approved |
 
-## Ennen aloittamista
+## Before Starting
 
-Tarvitset GitHub-, Render-, Neon- ja Groq-tilit sekä oikeuden muuttaa tämän repositorion asetuksia. Käyttöliittymä ja API voivat olla maksuttomilla tasoilla, mutta palvelujen ehdot, kiintiöt ja mahdolliset maksut muuttuvat: tarkista ne palveluista ennen käyttöönottoa.
+You need GitHub, Render, Neon, and Groq accounts and permission to change this repository's settings. The frontend and API can use free tiers, but service terms, quotas, and possible charges change: review them before deployment.
 
-**Älä lähetä kenellekään salaisuuksia äläkä lisää niitä koodiin, commitiin, README:hen tai selaimeen.** Jos avain tai tietokantasalasana paljastuu, peruuta tai vaihda se palveluntarjoajalla ja päivitä asetukset. Demotunnukset ovat tarkoituksella julkisia; ne eivät suojaa mitään oikeaa aineistoa.
+**Do not send secrets to anyone or add them to code, commits, the README, or the browser.** If a key or database password is exposed, revoke or rotate it with the provider and update the configuration. Demo credentials are intentionally public; they do not protect any real material.
 
-### Mitä arvoja tarvitaan?
+### Which Values Are Required?
 
-| Arvo | Mistä | Minne | Salainen? |
+| Value | Source | Destination | Secret? |
 | --- | --- | --- | --- |
-| `DATABASE_URL` | Neonin PostgreSQL-yhteysmerkkijono | Renderin API-palvelun Environment | Kyllä: sisältää tietokannan tunnukset |
-| `JWT_SECRET` | Render generoi blueprintfilen perusteella | Renderin API-palvelun Environment | Kyllä |
-| `GROQ_API_KEY` | Groq Consolen API Keys | Renderin API-palvelun Environment | Kyllä |
-| `GROQ_MODEL` | Groqin käytettävissä olevan mallin tunnus; oletus `openai/gpt-oss-20b` | Tarvittaessa Renderin API-palvelun Environment | Ei, mutta avain on salainen |
-| `ALLOWED_ORIGINS` | Renderin käyttöliittymän HTTPS-origin | Renderin API-palvelun Environment; Blueprint viittaa frontend-palveluun | Ei |
-| `VITE_API_URL` | Renderin julkaistun API:n HTTPS-osoite | Renderin frontend-palvelun Environment; Blueprint viittaa API-palveluun | Ei; päätyy selaimen koodiin |
+| `DATABASE_URL` | Neon PostgreSQL connection string | Render API service Environment | Yes: contains database credentials |
+| `JWT_SECRET` | Generated by Render from the Blueprint file | Render API service Environment | Yes |
+| `GROQ_API_KEY` | Groq Console API Keys | Render API service Environment | Yes |
+| `GROQ_MODEL` | Identifier of a model available in Groq; default `openai/gpt-oss-20b` | Render API service Environment when needed | No, but the key is secret |
+| `ALLOWED_ORIGINS` | The frontend's HTTPS origin in Render | Render API service Environment; the Blueprint references the frontend service | No |
+| `VITE_API_URL` | The published API's HTTPS address in Render | Render frontend service Environment; the Blueprint references the API service | No; it is included in browser code |
 
-Älä laita salaisuuksia `VITE_`-alkuisiin muuttujiin. `ALLOWED_ORIGINS` on pelkkä origin ilman polkua ja loppuviivaa; useita origineja voi erottaa pilkulla. `VITE_API_URL` on API:n todellinen origin ilman loppuviivaa, esim. `https://oma-palvelu.onrender.com`.
+Do not put secrets in variables beginning with `VITE_`. `ALLOWED_ORIGINS` is an origin only, without a path or trailing slash; multiple origins can be separated with commas. `VITE_API_URL` is the actual API origin without a trailing slash, for example `https://your-service.onrender.com`.
 
-## 1. Luo Neon-tietokanta
+## 1. Create a Neon Database
 
-1. Avaa [Neon Console](https://console.neon.tech/) ja luo tätä demoa varten uusi projekti ja PostgreSQL-tietokanta. Käytä erillistä demoympäristöä ja vain kuvitteellisia tietoja.
-2. Valitse projektissa **Connect** ja kopioi PostgreSQL-yhteysmerkkijono. Se on yleensä muotoa `postgresql://käyttäjä:salasana@palvelin/tietokanta?sslmode=require`. Käytä palvelun antamaa oikeaa arvoa, älä tätä esimerkkiä.
-3. Säilytä arvo vain palvelun salaisuusasetuksissa. Se syötetään seuraavassa vaiheessa `DATABASE_URL`-arvoksi. API vaatii tuotannossa TLS-yhteyden PostgreSQL:ään.
+1. Open the [Neon Console](https://console.neon.tech/) and create a new project and PostgreSQL database for this demo. Use a separate demo environment and fictional data only.
+2. In the project, select **Connect** and copy the PostgreSQL connection string. It will usually resemble `postgresql://user:password@server/database?sslmode=require`. Use the actual value supplied by the service, not this example.
+3. Store the value only in the service's secret settings. It will be entered as `DATABASE_URL` in the next step. The API requires a TLS connection to PostgreSQL in production.
 
-Ohje: [Neon: Connect from any application](https://neon.com/docs/connect/connect-from-any-app).
+Guide: [Neon: Connect from any application](https://neon.com/docs/connect/connect-from-any-app).
 
-## 2. Ota palvelut käyttöön Renderissä
+## 2. Provision the Services in Render
 
-1. Avaa [Render Dashboard](https://dashboard.render.com/), yhdistä GitHub-tili ja anna Renderille pääsy tähän repositorioon.
-2. Vie muutokset GitHubin `main`-haaraan ja luo uusi **Blueprint** tästä repositoriosta. `render.yaml` määrittää Dockerilla rakennettavan `shifty-api`-palvelun Frankfurtissa, `/health`-tarkistuksen sekä `shifty-demo`-staattisen sivuston.
-3. Syötä Blueprintin pyytämään `DATABASE_URL`-kenttään Neonin yhteysmerkkijono. Syötä `GROQ_API_KEY` seuraavan vaiheen jälkeen tai heti, jos avain on jo luotu. `sync: false` -arvoja kysytään Blueprintin luonnissa; olemassa olevan palvelun arvoja muutetaan palvelun **Environment**-näkymässä.
-4. Varmista API:n Environment-näkymässä: `ASPNETCORE_ENVIRONMENT=Production`, `DATABASE_URL`, vähintään 32-merkkinen Renderin generoima `JWT_SECRET` ja oikea `ALLOWED_ORIGINS`. Blueprint viittaa frontendin Render-osoitteeseen; frontendin `VITE_API_URL` viittaa API:n Render-osoitteeseen.
-5. Odota molempien palvelujen deployta. Avaa API:n julkinen HTTPS-osoite polulla `/health`: vastauksessa pitäisi näkyä `{"status":"ok"}`. Avaa myös frontendin Render-osoite ja tarkista kirjautuminen.
-6. Jos käytät omaa verkkotunnusta, lisää sen origin API:n `ALLOWED_ORIGINS`-asetukseen. Jos API-osoite muuttuu, varmista frontendin `VITE_API_URL` ja deployaa frontend uudelleen. Blueprint-viittaukset päivittyvät Blueprint-synkronoinnissa.
+1. Open the [Render Dashboard](https://dashboard.render.com/), connect the GitHub account, and grant Render access to this repository.
+2. Push changes to GitHub's `main` branch and create a new **Blueprint** from this repository. `render.yaml` defines the Docker-built `shifty-api` service in Frankfurt, its `/health` check, and the `shifty-demo` static site.
+3. Enter the Neon connection string in the `DATABASE_URL` field requested by the Blueprint. Enter `GROQ_API_KEY` after the next step, or immediately if the key already exists. Values with `sync: false` are requested during Blueprint creation; values for an existing service are changed in the service's **Environment** view.
+4. In the API's Environment view, verify `ASPNETCORE_ENVIRONMENT=Production`, `DATABASE_URL`, a Render-generated `JWT_SECRET` of at least 32 characters, and the correct `ALLOWED_ORIGINS`. The Blueprint references the frontend's Render address; the frontend's `VITE_API_URL` references the API's Render address.
+5. Wait for both services to deploy. Open the public API HTTPS address at `/health`: the response should contain `{"status":"ok"}`. Open the frontend's Render address and check sign-in.
+6. If using a custom domain, add its origin to the API's `ALLOWED_ORIGINS`. If the API address changes, verify the frontend's `VITE_API_URL` and redeploy the frontend. Blueprint references are updated during Blueprint synchronization.
 
-Render generoi `JWT_SECRET`-arvon vain palvelimen käyttöön; sitä ei tarvitse kopioida GitHubiin. Älä korvaa sitä esimerkkisalaisuudella. Ilmainen palvelu voi nukahtaa, jolloin ensimmäinen pyyntö kestää tavallista kauemmin.
+Render generates `JWT_SECRET` for server use only; it does not need to be copied to GitHub. Do not replace it with an example secret. A free service may sleep, making the first request slower than usual.
 
-Ohje: [Render Blueprints](https://render.com/docs/blueprint-spec), [Render environment variables](https://render.com/docs/configure-environment-variables).
+Guides: [Render Blueprints](https://render.com/docs/blueprint-spec), [Render environment variables](https://render.com/docs/configure-environment-variables).
 
-## 3. Aktivoi tekoälyapuri Groqissa
+## 3. Enable the Groq AI Assistant
 
-Groq-avain tarvitaan, jotta API voi pyytää ulkoiselta kielimallilta vuorosuunnitteluehdotuksia. Ilman avainta AI-näkymä ilmoittaa, ettei palvelua ole määritetty; tavalliset vuorot ja sijaisprosessi eivät tarvitse avainta. Avain on palvelun omistajan tunniste ja sen käyttö voi kuluttaa kiintiötä tai aiheuttaa maksuja.
+A Groq key lets the API request shift-planning suggestions from an external language model. Without a key, the AI view reports that the service is not configured; regular shifts and the substitute process do not require the key. The key identifies the service owner, and its use may consume quota or incur charges.
 
-1. Kirjaudu [Groq Consoleen](https://console.groq.com/), tarkista tilin käyttörajat ja mahdolliset laskutusasetukset.
-2. Avaa **API Keys**, luo erillinen avain tälle demolle ja kopioi se turvallisesti.
-3. Avaa Renderissä Shifty-API-palvelun **Environment**, lisää tai päivitä `GROQ_API_KEY` ja tallenna/deployaa palvelu uudelleen. Älä lisää avainta frontendin muuttujiin.
-4. Oletusmalli on `openai/gpt-oss-20b`. Varmista [Groqin malliluettelosta](https://console.groq.com/docs/models), että se on käytettävissä tililläsi. Jos ei, valitse palvelun kanssa yhteensopiva käytettävissä oleva malli ja aseta sen täsmällinen tunnus Renderin `GROQ_MODEL`-muuttujaan. Testaa, että se palauttaa sovelluksen edellyttämän JSON-muotoisen vastauksen.
-5. Kun frontend on julkaistu, kirjaudu esihenkilönä ja avaa **AI-suunnittelija**. Pyydä esimerkiksi kuvitteellista vuoroa myöhemmälle päivälle. Varmista, että saat vastauksen; jos saat ehdotuksen, tarkista se ja hyväksy vasta erikseen. Palveluntarjoajan virhe, aikakatkaisu tai käyttöraja näytetään virheenä.
+1. Sign in to the [Groq Console](https://console.groq.com/) and review the account's usage limits and possible billing settings.
+2. Open **API Keys**, create a separate key for this demo, and copy it securely.
+3. In Render, open the Shifty API service's **Environment**, add or update `GROQ_API_KEY`, save, and redeploy the service. Do not add the key to frontend variables.
+4. The default model is `openai/gpt-oss-20b`. Check the [Groq model list](https://console.groq.com/docs/models) to confirm that it is available to your account. If not, select an available model compatible with the service and set its exact identifier in Render's `GROQ_MODEL`. Test that it returns the JSON response required by the application.
+5. Once the frontend is published, sign in as a manager and open **AI Planner**. For example, request a fictional shift moved to later in the day. Verify the response; if you receive a suggestion, review it and approve it only as a separate action. Provider errors, timeouts, and usage limits are shown as errors.
 
-API lähettää Groqille käyttäjän kirjoittaman pyynnön sekä rajatun pseudonymisoidun tiedon osaamisista, vuoroista ja saatavuuksista. Älä kirjoita pyyntöön oikeita henkilötietoja tai luottamuksellista aineistoa. Lue myös [Groqin API-ohje](https://console.groq.com/docs/quickstart) ja [käyttörajoitukset](https://console.groq.com/docs/rate-limits).
+The API sends Groq the user's written request plus limited pseudonymized information about skills, shifts, and availability. Do not include real personal or confidential information in a request. Also read the [Groq API guide](https://console.groq.com/docs/quickstart) and [rate limits](https://console.groq.com/docs/rate-limits).
 
-## 4. Tarkista käyttöliittymän julkaisu Renderissä
+## 4. Verify the Render Frontend Deployment
 
-1. Avaa Blueprintin luoman `shifty-demo`-palvelun deploy-loki ja varmista, että build onnistui. Render julkaisee uuden version, kun valittuun haaraan työnnetään muutoksia.
-2. Avaa Renderin ilmoittama frontend-osoite ja tarkista molempien demoroolien kirjautuminen. Pidä varmistettu osoite [README](README.md):ssä ajan tasalla.
-3. Frontendin build ei automaattisesti aja lint- tai testikomentoja; ne ajetaan erikseen ennen demon hyväksymistä. Jos `VITE_API_URL` muuttuu, deployaa frontend uudelleen, sillä osoite sisällytetään buildiin.
+1. Open the `shifty-demo` service's deploy log created by the Blueprint and verify a successful build. Render publishes a new version when changes are pushed to the selected branch.
+2. Open the frontend address supplied by Render and verify sign-in for both demo roles. Keep the verified address current in [README.md](README.md).
+3. The frontend build does not automatically run lint or test commands; run them separately before approving the demo. If `VITE_API_URL` changes, redeploy the frontend because the address is embedded in the build.
 
-Ohje: [Render Static Sites](https://render.com/docs/static-sites).
+Guide: [Render Static Sites](https://render.com/docs/static-sites).
 
-## 5. Tarkista valmis demo
+## 5. Verify the Completed Demo
 
-1. Aja README:n lint-, build- ja testikomennot. Integraatiotestien PostgreSQL-lukitustesti edellyttää erillistä testitietokantaa. Simuloitu AI-testipalvelu ei todista oikean Groq-yhteyden toimivuutta.
-2. Testaa julkaistussa demossa esihenkilön kirjautuminen, vuoron luonti ja poissaolon ratkaisu myös silloin, kun sijaista ei löydy. Arvo demotilanne ja varmista, ettei arpominen itsessään muuta tietoja.
-3. Kirjaudu ulos ja työntekijänä sisään. Tarkista Ainon oman vuoron tehtävät ja työaikakirjaus sekä se, ettei toisen työntekijän vuoroa voi muuttaa. Huomaa, että roolien työtilat ovat erilliset.
-4. Tarkista molemmilla rooleilla opastuksen ohitus, uudelleenavaus ja istuntokohtainen muistaminen, molemmat kielet sekä mobiili- ja työpöytänäkymät.
-5. Tarkista oikea AI-yhteys vaiheen 3 mukaisesti, Renderin lokit virhetilanteissa sekä README:n todelliset demo- ja lähdekoodilinkit. Päivitä tämän roadmapin tilat vasta tarkistusten jälkeen.
+1. Run the README's lint, build, and test commands. The integration test's PostgreSQL lock test requires a separate test database. A simulated AI test provider does not prove that the real Groq connection works.
+2. In the published demo, test manager sign-in, shift creation, and absence resolution even when no substitute is found. Randomize the demo scenario and verify that randomization alone does not modify data.
+3. Sign out and sign back in as the employee. Check Aino's personal shift tasks and time tracking and ensure another employee's shift cannot be changed. Note that the roles use separate workspaces.
+4. For both roles, check that guidance can be skipped and reopened and is remembered for the session, along with both languages and mobile and desktop views.
+5. Verify the real AI connection according to step 3, Render logs for error conditions, and the actual demo and source links in the README. Update this roadmap's statuses only after verification.
 
-## Tunnetut rajaukset
+## Known Limitations
 
-- Työtilat ja tiimit ovat kuvitteellisia. Julkisia demotunnuksia ei saa käyttää oikeaan työhön.
-- Demokirjautuminen luo joka kerta uuden eristetyn työtilan. Vierastoken vanhenee kahdeksassa tunnissa ja työtilat siivotaan aikaisintaan 24 tunnin jälkeen, tunnin välein tai palvelun käynnistyessä.
-- `EnsureCreated` luo puuttuvan tietokantaskeeman mutta ei päivitä olemassa olevaa skeemaa. Jos skeema muuttuu käytössä olevaan tietokantaan, suunnittele migraatio ja varmuuskopiointi ennen deployta; älä poista olemassa olevaa tietokantaa automaattisesti. Myös mahdollinen vanha käyttäjätunnus `demo-worker` voi vaatia omistajan selvitystä ennen käyttöönottoa.
-- Offline-luonnokset säilyvät selaimessa, mutta eivät tee API:sta offline-tilassa käytettävää. PWA-ominaisuuksien lopullinen käytettävyys riippuu selaimesta, HTTPS-yhteydestä ja Service Workerin käyttöönotosta.
-- Groqin mallit, kiintiöt ja saatavuus voivat muuttua. Julkaisu on hyväksytty nykyisellä asetuksella, mutta palveluntarjoajan muutos voi edellyttää uuden mallin tai käyttörajojen tarkistusta.
+- Workspaces and teams are fictional. Public demo credentials must not be used for real work.
+- Every demo sign-in creates a new isolated workspace. Guest tokens expire after eight hours, and workspaces are cleaned no earlier than 24 hours later, hourly or when the service starts.
+- `EnsureCreated` creates a missing database schema but does not update an existing schema. If the schema changes for a database in use, plan migration and backup before deployment; do not automatically delete the existing database. A possibly existing old `demo-worker` username may also require owner review before deployment.
+- Offline drafts remain in the browser but do not make the API available offline. Final PWA usability depends on the browser, HTTPS, and Service Worker activation.
+- Groq models, quotas, and availability can change. The release is approved with the current configuration, but a provider change may require checking a new model or usage limits.

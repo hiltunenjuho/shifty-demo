@@ -22,6 +22,7 @@ import {
 import { AinoView } from './features/worker/AinoView'
 import { PlanningCalendars } from './features/planning/PlanningCalendars'
 import { WorkerDecisionData } from './features/planning/WorkerDecisionData'
+import { AppSwitcher } from './AppSwitcher'
 type Tab = 'scenario' | 'solution' | 'aino' | 'overview' | 'schedule' | 'team' | 'insights' | 'assistant' | 'activity' | 'inbox'
 type Modal = 'shift' | 'worker' | 'site' | 'about' | 'nerds' | 'availability' | 'invite' | 'reset' | 'game' | null
 type PendingShift = {
@@ -942,10 +943,32 @@ function App() {
     <div id="top" className="app-shell">
       <a className="skip-link" href="#main-content">{language === 'fi' ? 'Siirry sisältöön' : 'Skip to content'}</a>
       <header className="topbar">
-        <a className="brand" href="#top" onClick={() => selectTab(manager ? 'overview' : 'aino')} aria-label="Shifty home">
-          <img className="brand-logo" src="/shifty-mark.svg" alt="" />
-          <span>shifty</span>
-        </a>
+        <div className="brand">
+          <AppSwitcher
+            currentApp="shifty"
+            labels={{
+              open: t('openApps'),
+              close: t('closeApps'),
+              menu: t('apps'),
+              hint: t('tryApps'),
+              portfolio: 'Portfolio',
+              pharmacy: 'Pharmacy Finder',
+              knowdium: 'knowdium!',
+              shifty: 'Shifty',
+            }}
+            assets={{
+              portfolio: '/portfolio-logo.svg',
+              pharmacy: '/pharmacy-logo.svg',
+              knowdium: '/knowdium-logo.svg',
+              knowdiumWordmark: '/Honk-styled-text-transparent-1x-319x81px.png',
+              shifty: '/logo.svg',
+            }}
+            onOpen={() => setMenuOpen(false)}
+          />
+          <a className="brand-wordmark" href="#top" onClick={() => selectTab(manager ? 'overview' : 'aino')} aria-label={language === 'fi' ? 'Shiftin etusivu' : 'Shifty home'}>
+            shifty
+          </a>
+        </div>
         {auth && <nav className="top-tabs" aria-label={language === 'fi' ? 'Päänavigaatio' : 'Main navigation'}>
           {mainTabs.map(item => (
             <button
