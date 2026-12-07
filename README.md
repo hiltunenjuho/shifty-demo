@@ -12,7 +12,7 @@ Shifty is a browser-based mini demo built for a job application to manage the da
 
 ## Live Demo and Status
 
-- **Live demo:** [shifty-demo.onrender.com](https://shifty-demo.onrender.com/) — approved for desktop and mobile use.
+- **Live demo:** [shifty-demo.onrender.com](https://shifty-demo.onrender.com/) — desktop and mobile walkthroughs are documented below.
 - **Source code:** [github.com/hiltunenjuho/shifty-demo](https://github.com/hiltunenjuho/shifty-demo).
 
 | Role | Username | Password |
