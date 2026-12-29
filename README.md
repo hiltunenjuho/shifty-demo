@@ -77,7 +77,7 @@ The five-person fictional team covers 12 fictional locations across different He
 | `render.yaml` | Render frontend and API services and their environment-variable references |
 | `neon.ts` | Optional Neon branch lifecycle and `@neon/config` policy |
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for a detailed architecture map and the main code paths.
+See [project_architecture.md](project_architecture.md) for a detailed architecture map and the main code paths.
 
 ## Requirements and Local Setup
 
@@ -94,7 +94,7 @@ You need Node.js (the Render build uses version 22), npm, and the .NET 10 SDK. R
 3. Start the frontend in a second terminal: `npm run dev`.
 4. Open the address reported by Vite, normally [localhost:5173](http://localhost:5173/).
 
-The local Development API uses an in-memory database by default, so data is lost when the API restarts. It needs neither a database nor secrets for core functionality. `GROQ_API_KEY` enables the language model; without it, AI chat, optimization, and month planning use the deterministic rules engine. Use fictional data only. Production requires PostgreSQL and a separate JWT secret; see [ROADMAP.md](ROADMAP.md).
+The local Development API uses an in-memory database by default, so data is lost when the API restarts. It needs neither a database nor secrets for core functionality. `GROQ_API_KEY` enables the language model; without it, AI chat, optimization, and month planning use the deterministic rules engine. Use fictional data only. Production requires PostgreSQL and a separate JWT secret; see [project_roadmap.md](project_roadmap.md).
 
 ## Environment and Secrets
 
@@ -118,8 +118,9 @@ Lint, the frontend and Release API builds, and the real-application desktop walk
 
 ## Deployment
 
-Deployment, required secret values, operational acceptance instructions, and known limitations are documented in [ROADMAP.md](ROADMAP.md). The production database schema is still created with `EnsureCreated`, not migrations, so an existing schema is not updated automatically. Check provider-specific free-tier limits, availability, and possible charges before deployment.
+Deployment, required secret values, operational acceptance instructions, and known limitations are documented in [project_roadmap.md](project_roadmap.md). The production database schema is still created with `EnsureCreated`, not migrations, so an existing schema is not updated automatically. Check provider-specific free-tier limits, availability, and possible charges before deployment.
 
 ## License
 
 Licensed under the [MIT License](LICENSE).
+
